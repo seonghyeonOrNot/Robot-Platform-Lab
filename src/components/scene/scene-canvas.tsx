@@ -21,7 +21,12 @@ export interface SceneCanvasProps {
   onSelect: (name: string | null) => void
   onGestureStart: () => void
   onTranslate: (name: string, t: { x: number; y: number; z: number }) => void
+  /** 값이 바뀔 때마다 모든 리소스가 보이도록 카메라를 맞춘다("전체 보기" 버튼). */
+  fitSignal?: number
 }
+
+/** 리소스가 이 개수를 넘으면 이름 라벨은 선택한 것만 보여 겹침을 줄인다. */
+export const LABEL_ALL_MAX = 12
 
 const COLORS: Record<string, string> = { arm: '#2563eb', camera: '#7c3aed', base: '#475569', gripper: '#d97706', sensor: '#059669', motor: '#dc2626', servo: '#db2777', board: '#0891b2', generic: '#64748b' }
 
@@ -34,7 +39,7 @@ const COLORS: Record<string, string> = { arm: '#2563eb', camera: '#7c3aed', base
 export function SceneCanvas(props: SceneCanvasProps) {
   const host = useRef<HTMLDivElement>(null)
   const p = useRef(props); p.current = props
-  const api = useRef<{ sync: () => void } | null>(null)
+  const api = useRef<{ sync: () => void; fit: () => void } | null>(null)
 
   useEffect(() => {
     const el = host.current!
@@ -53,7 +58,7 @@ export function SceneCanvas(props: SceneCanvasProps) {
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.target.set(0, 0, 150)
     controls.maxPolarAngle = Math.PI / 2 - 0.02 // 바닥 아래로 내려가지 않게
-    controls.minDistance = 300; controls.maxDistance = 9000
+    controls.minDistance = 60; controls.maxDistance = 9000
     controls.update()
 
     scene.add(new THREE.AmbientLight(0xffffff, 1.6))
@@ -84,7 +89,17 @@ export function SceneCanvas(props: SceneCanvasProps) {
     const render = () => {
       if (queued || disposed) return
       queued = true
-      requestAnimationFrame(() => { queued = false; if (!disposed) renderer.render(scene, camera) })
+      requestAnimationFrame(() => {
+        queued = false; if (disposed) return
+        // 라벨은 화면에서 항상 같은 크기(약 28px 높이 캔버스)로 보이게 카메라 거리에 맞춰 스케일한다.
+        const h = renderer.domElement.clientHeight || 1
+        for (const o of objs.values()) {
+          const d = camera.position.distanceTo(o.group.position)
+          const px = (2 * d * Math.tan((camera.fov * Math.PI) / 360)) / h
+          o.label.scale.set(px * 28 * 4, px * 28, 1)
+        }
+        renderer.render(scene, camera)
+      })
     }
     controls.addEventListener('change', render)
 
@@ -92,11 +107,12 @@ export function SceneCanvas(props: SceneCanvasProps) {
       const c = document.createElement('canvas'); c.width = 256; c.height = 64
       const g = c.getContext('2d')!; g.font = '600 30px system-ui, sans-serif'; g.fillStyle = '#334155'; g.textBaseline = 'middle'; g.fillText(text, 6, 32)
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true }))
-      s.scale.set(320, 80, 1); s.center.set(0, 0.5); s.renderOrder = 10
+      s.center.set(-0.1, 0.5); s.renderOrder = 10
       return s
     }
 
     const buildBody = (name: string, geoKey: string, color: string) => {
+      const dense = allResources(p.current.config).length > LABEL_ALL_MAX // 리소스가 많으면 마커를 작게
       const r = allResources(p.current.config).find((x) => x.name === name)!
       const g = geometryOf(r)
       const mat = new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.55, roughness: 0.6 })
@@ -104,7 +120,7 @@ export function SceneCanvas(props: SceneCanvasProps) {
       if (g?.type === 'box') geo = new THREE.BoxGeometry(g.x, g.y, g.z)
       else if (g?.type === 'sphere') geo = new THREE.SphereGeometry(g.r, 24, 16)
       else if (g?.type === 'capsule') { geo = new THREE.CapsuleGeometry(g.r, g.l, 6, 16); geo.rotateX(Math.PI / 2) } // 축을 Z로
-      else geo = new THREE.OctahedronGeometry(35) // geometry 없음: 위치 표시용 마커
+      else geo = new THREE.OctahedronGeometry(dense ? 12 : 35) // geometry 없음: 위치 표시용 마커
       const mesh = new THREE.Mesh(geo, mat)
       mesh.userData.name = name
       const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color }))
@@ -130,20 +146,20 @@ export function SceneCanvas(props: SceneCanvasProps) {
         want.add(r.name)
         const color = COLORS[typeOfApi(r.api)] ?? '#64748b'
         const g = geometryOf(r)
-        const geoKey = JSON.stringify(g)
+        const geoKey = JSON.stringify(g) + (rs.length > LABEL_ALL_MAX ? 'd' : '')
         let o = objs.get(r.name)
         if (o && (o.geoKey !== geoKey || o.color !== color)) { o.group.remove(o.body); disposeObj(o.body); o.body = buildBody(r.name, geoKey, color); o.group.add(o.body); o.geoKey = geoKey; o.color = color }
         if (!o) {
           const group = new THREE.Group()
           const body = buildBody(r.name, geoKey, color); group.add(body)
-          const axes = new THREE.AxesHelper(90); group.add(axes)
-          const label = makeLabel(r.name); label.position.set(30, 0, 60); group.add(label)
+          const axes = new THREE.AxesHelper(rs.length > LABEL_ALL_MAX ? 40 : 90); group.add(axes)
+          const label = makeLabel(r.name); label.position.set(0, 0, 0); group.add(label)
           scene.add(group)
           o = { group, geoKey, body, axes, label, color }; objs.set(r.name, o)
         }
         if (dragging !== r.name) applyPose(o.group, pose)
         o.axes.visible = prefs.frames
-        o.label.visible = prefs.names
+        o.label.visible = prefs.names && (rs.length <= LABEL_ALL_MAX || r.name === selected)
         const mesh = o.body as THREE.Mesh
         const mat = mesh.material as THREE.MeshStandardMaterial
         const sel = r.name === selected
@@ -174,7 +190,19 @@ export function SceneCanvas(props: SceneCanvasProps) {
       helper.visible = mode === 'build' && !!selObj
       render()
     }
-    api.current = { sync }
+    const fit = () => {
+      const pts = [...objs.values()].map((o) => o.group.position)
+      if (pts.length === 0) return
+      const box = new THREE.Box3().setFromPoints(pts)
+      const center = box.getCenter(new THREE.Vector3())
+      const radius = Math.max(60, box.getSize(new THREE.Vector3()).length() / 2 + 40)
+      const dir = camera.position.clone().sub(controls.target).normalize()
+      const dist = Math.min(controls.maxDistance, Math.max(controls.minDistance, radius / Math.sin((camera.fov * Math.PI) / 360)))
+      controls.target.copy(center)
+      camera.position.copy(center).addScaledVector(dir, dist)
+      controls.update(); render()
+    }
+    api.current = { sync, fit }
 
     tc.addEventListener('dragging-changed', (e) => {
       controls.enabled = !(e as unknown as { value: boolean }).value
@@ -213,6 +241,7 @@ export function SceneCanvas(props: SceneCanvasProps) {
     }
     const ro = new ResizeObserver(resize); ro.observe(el); resize()
     sync()
+    fit() // 처음 열 때 전체가 보이도록 한 번 맞춘다.
 
     return () => {
       disposed = true; api.current = null
@@ -226,6 +255,7 @@ export function SceneCanvas(props: SceneCanvasProps) {
 
   // props가 바뀔 때마다 씬을 in-place로 맞춘다.
   useEffect(() => { api.current?.sync() })
+  useEffect(() => { if (props.fitSignal) api.current?.fit() }, [props.fitSignal])
 
   return <div ref={host} className="h-full w-full bg-white" data-testid="scene-viewport" />
 }
