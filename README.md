@@ -57,7 +57,7 @@ npm run dev        # http://localhost:3100
 5. **데이터** — camera 카드 **Capture**를 4번 → Data → 이미지마다 분류 라벨 2종(예: `cup`, `box`) → 체크 후 **Dataset에 추가** → Datasets에서 **모델 학습 (Mock)** (약 8초) → Registry에 모델 등록.
 6. **공간** — 3D Scene → Build 모드에서 `camera-1`을 선택해 **Add frame** → x 값 입력 → Save. Motion 탭에서 목표 좌표로 이동.
 7. **공유** — Fleet → Fragments에서 Fragment 생성(`temp-${zone}` 센서 + 변수 `zone`) → **Apply to Machine**(변수 값 지정) → Dashboards에서 해당 센서 차트 확인.
-8. **MJCF 가져오기** — Configure → Builder 목록 위의 업로드(⬆) 버튼 → MuJoCo `.xml` 선택 → 미리보기·경고 확인 → **가져와서 저장**. 관절은 `servo`, 최상위 body는 `base`, site는 센서/generic으로 바뀌고 `frame.parent`가 관절 체인을 따라 연결됩니다(m→mm). 3D Scene에서 확인하세요. XML과 **STL 파일을 함께 선택**(또는 폴더 선택)하면 3D Scene에 강체 형상이 보입니다(툴바 '형상' 체크로 켜고 끔). 충돌체·액추에이터는 가져오지 않습니다.
+8. **MJCF 가져오기** — Configure → Builder 목록 위의 업로드(⬆) 버튼 → MuJoCo `.xml` 선택 → 미리보기·경고 확인 → **가져와서 저장**. 관절은 `servo`, 최상위 body는 `base`, site는 센서/generic으로 바뀌고 `frame.parent`가 관절 체인을 따라 연결됩니다(m→mm). 3D Scene에서 확인하세요. XML과 **STL 파일을 함께 선택**(또는 폴더 선택)하면 3D Scene에 강체 형상이 보입니다(툴바 '형상' 체크로 켜고 끄고, '투명도' 슬라이더로 10~100% 조절). 충돌체·액추에이터는 가져오지 않습니다.
 9. **Semantics(의미 관계)** — Configure → **Semantics** 탭 → **이름 규칙으로 제안 받기** → 목록 확인 후 적용 → Save. `left_knee part_of left_leg`, `left_knee mirror_of right_knee`, `imu senses base` 같은 관계가 `semantics` 필드로 저장됩니다. 3D Scene의 World 패널에서 **하위 시스템** 보기로 전환해 다리·머리 단위로 볼 수 있습니다.
 10. **권한** — Organization에서 API Key를 만들면 비밀값이 **한 번만** 보입니다. Role을 Operator로 바꾸고 Machine에 들어가 보세요(Control 탭만 허용).
 

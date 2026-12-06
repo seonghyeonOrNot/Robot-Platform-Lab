@@ -29,7 +29,7 @@ export function SceneView({ machine, part }: { machine: Machine; part: MachinePa
   const { begin, live, apply, undo, redo, reset, past, future } = useSceneStore()
   const overrides = useMotionStore((s) => s.overrides[machine.id] ?? NO_OVERRIDES)
   const motion = useMotionStore((s) => s.states[machine.id])
-  const [prefs, setPrefs] = useState<ScenePrefs>({ grid: true, frames: true, names: true, shapes: true })
+  const [prefs, setPrefs] = useState<ScenePrefs>({ grid: true, frames: true, names: true, shapes: true, shapeOpacity: 1 })
   const [fitSignal, setFitSignal] = useState(0)
   const { visuals, loadMesh } = useVisuals(part?.id)
   useEffect(() => { if (part) void load(part.id) }, [part, load])
@@ -63,6 +63,11 @@ export function SceneView({ machine, part }: { machine: Machine; part: MachinePa
           {(['grid', 'frames', 'names', 'shapes'] as const).map((k) => (
             <label key={k} className="flex items-center gap-1" title={k === 'names' ? `리소스가 ${LABEL_ALL_MAX}개를 넘으면 선택한 것의 이름만 표시합니다` : undefined}><input type="checkbox" checked={prefs[k]} onChange={(e) => setPrefs({ ...prefs, [k]: e.target.checked })} />{k === 'grid' ? '격자' : k === 'frames' ? '축' : k === 'names' ? '이름' : '형상'}</label>
           ))}
+          {visuals && prefs.shapes && (
+            <label className="flex items-center gap-1" title="강체 형상의 불투명도">투명도
+              <input type="range" aria-label="형상 불투명도" min={10} max={100} step={5} value={Math.round((prefs.shapeOpacity ?? 1) * 100)}
+                onChange={(e) => setPrefs({ ...prefs, shapeOpacity: Number(e.target.value) / 100 })} className="w-24" />
+              <span className="w-8 tabular-nums">{Math.round((prefs.shapeOpacity ?? 1) * 100)}%</span></label>)}
         </div>
       </div>
       {editable

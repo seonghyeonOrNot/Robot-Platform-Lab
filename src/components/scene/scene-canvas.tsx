@@ -9,7 +9,7 @@ import { allResources } from '@/domain/graphs/dependency'
 import { WORLD, geometryOf, localTranslationFor, parentOf, worldPoses, type Pose, type Vec3 } from '@/domain/graphs/frame'
 import { typeOfApi, type MachineConfig } from '@/domain/models/config'
 
-export interface ScenePrefs { grid: boolean; frames: boolean; names: boolean; shapes: boolean }
+export interface ScenePrefs { grid: boolean; frames: boolean; names: boolean; shapes: boolean; /** 형상 불투명도 0.1~1 (기본 1) */ shapeOpacity?: number }
 
 export interface SceneCanvasProps {
   config: MachineConfig
@@ -176,6 +176,7 @@ export function SceneCanvas(props: SceneCanvasProps) {
         }
         if (dragging !== r.name) applyPose(o.group, pose)
         o.axes.visible = prefs.frames
+        el.dataset.shapeOpacity = String(prefs.shapeOpacity ?? 1)
         const vis = prefs.shapes ? p.current.visuals?.[r.name] : undefined
         const sKey = vis ? JSON.stringify(vis) : ''
         if (o.shapesKey !== sKey) {
@@ -202,6 +203,10 @@ export function SceneCanvas(props: SceneCanvasProps) {
         if (o.shapes) for (const m of o.shapes.children as THREE.Mesh[]) {
           const mm = m.material as THREE.MeshStandardMaterial
           mm.emissive.set(r.name === selected ? 0x2563eb : 0x000000); mm.emissiveIntensity = r.name === selected ? 0.45 : 0
+          const op = Math.min(1, Math.max(0.05, prefs.shapeOpacity ?? 1))
+          const tr = op < 1
+          if (mm.transparent !== tr) { mm.transparent = tr; mm.depthWrite = !tr; mm.needsUpdate = true }
+          mm.opacity = op
         }
         o.label.visible = prefs.names && (rs.length <= LABEL_ALL_MAX || r.name === selected)
         const mesh = o.body as THREE.Mesh

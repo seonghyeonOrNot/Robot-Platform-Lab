@@ -158,6 +158,8 @@ test('22. MJCF + STL 가져오기: 3D Scene에 형상이 보이고 "형상" 체�
   await expect(dlg).toHaveCount(0)
   await page.getByRole('tab', { name: /3D Scene/ }).click()
   await expect(page.getByTestId('scene-viewport')).toHaveAttribute('data-shape-count', '1')
+  await page.getByLabel('형상 불투명도').fill('40')
+  await expect(page.getByTestId('scene-viewport')).toHaveAttribute('data-shape-opacity', '0.4')
   await page.getByRole('checkbox', { name: '형상' }).uncheck()
   await expect(page.getByTestId('scene-viewport')).toHaveAttribute('data-shape-count', '0')
 })
