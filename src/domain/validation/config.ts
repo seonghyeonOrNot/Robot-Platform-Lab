@@ -3,12 +3,13 @@ import { RESERVED_NAMES, kindOfApi, typeOfApi, type MachineConfig } from '../mod
 import { buildDependencyGraph, allResources, findCycle } from '../graphs/dependency'
 import { REGISTRY_MODULES, moduleProvides } from '../registry/catalog'
 import { WORLD, buildFrameGraph, findFrameCycle, hasFrame, parentOf } from '../graphs/frame'
+import { validateSemantics, type SemanticIssueCode } from '../graphs/semantic'
 
 export type IssueCode =
   | 'NAME_REQUIRED' | 'NAME_FORMAT' | 'NAME_DUP' | 'NAME_RESERVED'
   | 'API_INVALID' | 'MODEL_UNKNOWN' | 'ATTR_INVALID'
   | 'DEP_SELF' | 'DEP_MISSING' | 'DEP_CYCLE' | 'DEP_TYPE'
-  | 'MODULE_MISSING' | 'FRAME_SELF' | 'FRAME_PARENT_MISSING' | 'FRAME_PARENT_FRAMELESS' | 'FRAME_CYCLE' | 'FRAME_GEOMETRY'
+  | SemanticIssueCode | 'MODULE_MISSING' | 'FRAME_SELF' | 'FRAME_PARENT_MISSING' | 'FRAME_PARENT_FRAMELESS' | 'FRAME_CYCLE' | 'FRAME_GEOMETRY'
 export interface Issue { code: IssueCode; severity: 'error' | 'warning'; resource?: string; path?: string; message: string }
 
 const NAME_RE = /^[A-Za-z0-9_-]+$/ // 🧪 학습용 규칙(공식 허용 문자 집합은 미확인)
@@ -64,6 +65,7 @@ export function validateConfig(config: MachineConfig): Issue[] {
   if (cycle) push({ code: 'DEP_CYCLE', severity: 'error', resource: cycle[0], message: `의존성 순환: ${cycle.join(' → ')}` })
 
   issues.push(...validateFrames(config))
+  issues.push(...validateSemantics(config)) // Semantic Graph는 위 두 그래프와 독립
   return issues
 }
 

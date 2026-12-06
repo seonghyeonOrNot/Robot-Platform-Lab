@@ -10,6 +10,8 @@ export function diffConfigs(a: MachineConfig, b: MachineConfig): ConfigDiff {
   const removed = [...A.keys()].filter((k) => !B.has(k))
   const changed = [...B.keys()].filter((k) => A.has(k) && JSON.stringify(A.get(k)) !== JSON.stringify(B.get(k)))
   if (JSON.stringify(a.modules) !== JSON.stringify(b.modules)) changed.push('(modules)')
+  const sem = (c: MachineConfig) => JSON.stringify((c as Record<string, unknown>).semantics ?? null)
+  if (sem(a) !== sem(b)) changed.push('(semantics)')
   return { added, removed, changed }
 }
 

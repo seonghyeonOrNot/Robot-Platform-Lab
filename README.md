@@ -4,7 +4,7 @@
 
 > **실제 로봇, Viam API, 인증, 학습 실행은 전혀 없습니다.** 모든 가상 값에는 `MOCK` 표시가 붙습니다. 독립 브랜드이며 Viam의 로고·상표·자산을 사용하지 않습니다. 이 프로젝트는 Viam과 무관한 비공식 학습 자료입니다.
 
-**현재 상태: Phase 0~6 모두 완료** — Fleet · Configure · Control/Logs/Connect · 3D Scene/Motion · Data/Training/Registry · Fragments/Dashboard/Organization · Playwright E2E 20개 · MJCF 가져오기.
+**현재 상태: Phase 0~6 모두 완료** — Fleet · Configure · Control/Logs/Connect · 3D Scene/Motion · Data/Training/Registry · Fragments/Dashboard/Organization · Playwright E2E 21개 · MJCF 가져오기 · Semantic Graph.
 
 - 저장소: <https://github.com/seonghyeonOrNot/Robot-Platform-Lab>
 - 노션 정리(작성자 개인 워크스페이스, 접근 권한 필요): [화면별 기능·사용법 온톨로지](https://app.notion.com/p/42ec0f61d074819bb4a4fb2ceea5dfb7) · [Viam 분석](https://app.notion.com/p/42bc0f61d0748187b54dd0b223ea64f1)
@@ -24,9 +24,9 @@ npm run dev        # http://localhost:3100
 |---|---|
 | `npm run dev` | 개발 서버 (포트 3100) |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm test` | Vitest 단위 테스트 (122개) |
+| `npm test` | Vitest 단위 테스트 (134개) |
 | `npm run build` / `npm start` | 프로덕션 빌드 / 실행 |
-| `npm run e2e` | Playwright E2E 20개 · MJCF 가져오기. 설치된 Google Chrome 사용, 3100 포트의 dev 서버를 재사용(없으면 자동 기동) |
+| `npm run e2e` | Playwright E2E 21개 · MJCF 가져오기 · Semantic Graph. 설치된 Google Chrome 사용, 3100 포트의 dev 서버를 재사용(없으면 자동 기동) |
 
 ## 화면 지도
 
@@ -58,12 +58,14 @@ npm run dev        # http://localhost:3100
 6. **공간** — 3D Scene → Build 모드에서 `camera-1`을 선택해 **Add frame** → x 값 입력 → Save. Motion 탭에서 목표 좌표로 이동.
 7. **공유** — Fleet → Fragments에서 Fragment 생성(`temp-${zone}` 센서 + 변수 `zone`) → **Apply to Machine**(변수 값 지정) → Dashboards에서 해당 센서 차트 확인.
 8. **MJCF 가져오기** — Configure → Builder 목록 위의 업로드(⬆) 버튼 → MuJoCo `.xml` 선택 → 미리보기·경고 확인 → **가져와서 저장**. 관절은 `servo`, 최상위 body는 `base`, site는 센서/generic으로 바뀌고 `frame.parent`가 관절 체인을 따라 연결됩니다(m→mm). 3D Scene에서 확인하세요. 메시·충돌체·액추에이터는 가져오지 않습니다.
-9. **권한** — Organization에서 API Key를 만들면 비밀값이 **한 번만** 보입니다. Role을 Operator로 바꾸고 Machine에 들어가 보세요(Control 탭만 허용).
+9. **Semantics(의미 관계)** — Configure → **Semantics** 탭 → **이름 규칙으로 제안 받기** → 목록 확인 후 적용 → Save. `left_knee part_of left_leg`, `left_knee mirror_of right_knee`, `imu senses base` 같은 관계가 `semantics` 필드로 저장됩니다. 3D Scene의 World 패널에서 **하위 시스템** 보기로 전환해 다리·머리 단위로 볼 수 있습니다.
+10. **권한** — Organization에서 API Key를 만들면 비밀값이 **한 번만** 보입니다. Role을 Operator로 바꾸고 Machine에 들어가 보세요(Control 탭만 허용).
 
 ## 핵심 개념
 
 - **Configuration이 단일 진실 원천**: Builder · JSON · 3D Build가 하나의 draft를 공유하고, 확정은 `ConfigService.save()` 한 경로뿐입니다. 저장할 때마다 append-only revision이 쌓이며 복구도 새 revision입니다. Runtime은 **저장된** 설정만 실행합니다.
 - **네 가지 데이터는 따로 저장**: Configuration / RuntimeState(휘발) / LogEvent / Observation.
+- **세 그래프는 별개**: Semantic Graph(`semantics`: part_of·mirror_of·senses·actuates·kind_of, 🧪 학습용 설계)도 아래 두 그래프와 섞지 않습니다.
 - **두 그래프는 별개**: Dependency Graph(`depends_on`, 준비 순서)와 Frame Graph(`frame.parent`, 공간 좌표). 위치(Pose)는 저장하지 않고 부모 체인에서 합성합니다(mm, Z-up).
 - **Fragment는 참조만 저장**: 머신 설정에는 `fragments: [{id, variables?, version?}]`만 들어가고, 실행·검증은 Fragment를 펼친 *effective 설정*을 씁니다. `version` 생략=최신 따라가기, 숫자=고정, 문자열=태그.
 - **데이터 파이프라인**: Observation → Dataset(참조) → 라벨(Annotation) → Training(Mock) → Model → Registry → Add to Machine → Configuration.
@@ -98,7 +100,7 @@ UI는 mock 데이터를 직접 만지지 않고 반드시 Service를 거칩니�
 ## 테스트
 
 - 단위(`tests/unit`): 의존성·프레임 그래프, 검증, ConfigService, MockRuntime, 모션, 데이터/학습, Fragment, 조직 권한.
-- E2E(`tests/e2e`): `scenarios.spec.ts`(시나리오 1~16, 한 컨텍스트에서 순서대로) + `phase6.spec.ts`(Fragment · Role · API Key · MJCF 가져오기). Monaco CDN은 차단하고 textarea 폴백으로 편집합니다. 시나리오 6은 폴백 대기 때문에 약 35초 걸립니다.
+- E2E(`tests/e2e`): `scenarios.spec.ts`(시나리오 1~16, 한 컨텍스트에서 순서대로) + `phase6.spec.ts`(Fragment · Role · API Key · MJCF 가져오기 · Semantics). Monaco CDN은 차단하고 textarea 폴백으로 편집합니다. 시나리오 6은 폴백 대기 때문에 약 35초 걸립니다.
 
 ## 알려진 한계
 

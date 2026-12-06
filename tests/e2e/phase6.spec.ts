@@ -104,3 +104,38 @@ test('20. MJCF 가져오기: 파일 업로드 → 미리보기·경고 → 저�
   await page.getByRole('tab', { name: 'History' }).click()
   await expect(page.getByText(/import/).first()).toBeVisible()
 })
+
+test('21. Semantics: MJCF 가져오기 → 이름 규칙 제안 → 적용·저장 → World 트리 하위 시스템 보기', async () => {
+  const xml = `<mujoco><compiler angle="radian"/><worldbody><body name="trunk0"><freejoint name="fb"/><site name="imu2" pos="0 0 0"/>
+    <body name="a"><joint name="left_knee" type="hinge" range="-1 1"/></body>
+    <body name="b"><joint name="right_knee" type="hinge" range="-1 1"/></body></body></worldbody></mujoco>`
+  await page.goto('/fleet/machines')
+  await page.getByRole('link', { name: 'helix-arm' }).first().click()
+  await page.getByRole('tab', { name: 'Configure' }).click()
+  await page.getByRole('button', { name: 'MJCF 가져오기' }).click()
+  await page.getByLabel('MJCF 파일').setInputFiles({ name: 'legs.xml', mimeType: 'text/xml', buffer: Buffer.from(xml) })
+  await page.getByRole('dialog', { name: 'MJCF 가져오기' }).getByRole('button', { name: '가져와서 저장' }).click()
+  await expect(page.getByRole('dialog', { name: 'MJCF 가져오기' })).toHaveCount(0)
+
+  await page.getByRole('tab', { name: 'Semantics' }).click()
+  await page.getByRole('button', { name: '이름 규칙으로 제안 받기' }).click()
+  const list = page.getByRole('list', { name: '제안 목록' })
+  await expect(list).toContainText('left_knee')
+  await expect(list).toContainText('mirror_of')
+  await page.getByRole('button', { name: /선택한 \d+개 적용/ }).click()
+  await expect(page.getByRole('list', { name: '그룹 목록' })).toContainText('left_leg')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText(/저장된 버전 v\d+/)).toBeVisible()
+  await expect(page.getByRole('alert', { name: 'Semantics 검증' })).toHaveCount(0)
+
+  // 관계를 지우면 즉시 목록에서 사라진다
+  await page.getByRole('button', { name: '관계 삭제 left_knee mirror_of right_knee' }).click()
+  await expect(page.getByRole('button', { name: '관계 삭제 left_knee mirror_of right_knee' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Discard' }).click()
+
+  // 3D Scene: World 트리를 하위 시스템 기준으로 본다
+  await page.getByRole('tab', { name: /3D Scene/ }).click()
+  await page.getByRole('group', { name: '트리 보기 기준' }).getByRole('button', { name: '하위 시스템' }).click()
+  await expect(page.getByLabel('World 패널')).toContainText('left_leg')
+  await expect(page.getByLabel('World 패널')).toContainText('legs')
+})

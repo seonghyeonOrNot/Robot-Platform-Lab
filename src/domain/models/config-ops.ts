@@ -1,6 +1,7 @@
 import { findModel, type ModelDef } from './catalog'
 import { apiFor, kindOfApi, type MachineConfig, type ResourceConfig } from './config'
 import { attributeRefs } from './catalog'
+import { pruneResource, renameInSemantics } from '../graphs/semantic'
 
 /** 설정에 대한 순수 편집 연산. 항상 새 객체를 반환(불변). Builder/JSON/Scene 모두 이 연산을 거친다. */
 const clone = <T,>(v: T): T => structuredClone(v)
@@ -36,7 +37,7 @@ export function removeResource(c: MachineConfig, name: string): MachineConfig {
   const next = clone(c)
   next.components = next.components.filter((r) => r.name !== name)
   next.services = next.services.filter((r) => r.name !== name)
-  return next
+  return pruneResource(next, name) // Semantic 관계도 함께 정리
 }
 
 export function updateResource(c: MachineConfig, name: string, fn: (r: ResourceConfig) => void): MachineConfig {
@@ -55,7 +56,7 @@ export function renameResource(c: MachineConfig, oldName: string, newName: strin
     if (r.frame?.parent === oldName) r.frame.parent = newName // Frame Graph 참조도 함께 갱신
     for (const ref of attributeRefs(r)) if (ref.target === oldName) r.attributes[ref.field] = newName
   }
-  return next
+  return renameInSemantics(next, oldName, newName)
 }
 
 export function setDependsOn(c: MachineConfig, name: string, deps: string[]): MachineConfig {

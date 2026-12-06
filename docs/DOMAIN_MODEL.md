@@ -75,3 +75,11 @@ Zod 스키마는 `src/domain/schemas/`에 두고 타입은 `z.infer`로 파생.
 - TrainingJob: `pending → running → completed|failed`
 - MotionExecution: `idle → planning → moving → completed|failed|stopped`
 - Config 편집: `clean → dirty → saved(new revision)` / `dirty → discarded`
+
+
+## Semantic Graph 🧪 (학습용)
+| 개념 | 설명 |
+|---|---|
+| SemGroup | 하위 시스템 이름(예: left_leg). 리소스 이름과 겹치면 안 됨 |
+| SemRelation | from → to + type(part_of / mirror_of / senses / actuates / kind_of) |
+Dependency Graph·Frame Graph와 별개 자료구조이며 설정의 `semantics` 필드에 저장된다.
