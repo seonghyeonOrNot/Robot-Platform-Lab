@@ -1,0 +1,239 @@
+'use client'
+import { useEffect, useRef } from 'react'
+import * as THREE from 'three'
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js'
+import { allResources } from '@/domain/graphs/dependency'
+import { WORLD, geometryOf, localTranslationFor, parentOf, worldPoses, type Pose, type Vec3 } from '@/domain/graphs/frame'
+import { typeOfApi, type MachineConfig } from '@/domain/models/config'
+
+export interface ScenePrefs { grid: boolean; frames: boolean; names: boolean }
+
+export interface SceneCanvasProps {
+  config: MachineConfig
+  /** Mock Motion이 덮어쓴 로컬 translation (Monitor 전용; Configuration과 별개) */
+  overrides: Record<string, Vec3>
+  selected: string | null
+  mode: 'monitor' | 'build'
+  movingResource?: string | null
+  target?: Vec3 | null
+  prefs: ScenePrefs
+  onSelect: (name: string | null) => void
+  onGestureStart: () => void
+  onTranslate: (name: string, t: { x: number; y: number; z: number }) => void
+}
+
+const COLORS: Record<string, string> = { arm: '#2563eb', camera: '#7c3aed', base: '#475569', gripper: '#d97706', sensor: '#059669', motor: '#dc2626', servo: '#db2777', board: '#0891b2', generic: '#64748b' }
+
+/**
+ * three.js 렌더러. 좌표계는 Config와 동일하게 Z-up, 단위 mm(스케일 변환 없음).
+ * 이 컴포넌트는 "그리기 + 입력 전달"만 한다: 무엇을 보여줄지는 props(config/overrides)가,
+ * 어떤 변경을 확정할지는 부모(scene-view)와 store가 정한다.
+ * 객체는 이름으로 유지(in-place 갱신)하므로 기즈모를 끄는 도중에도 씬이 다시 만들어지지 않는다.
+ */
+export function SceneCanvas(props: SceneCanvasProps) {
+  const host = useRef<HTMLDivElement>(null)
+  const p = useRef(props); p.current = props
+  const api = useRef<{ sync: () => void } | null>(null)
+
+  useEffect(() => {
+    const el = host.current!
+    const renderer = new THREE.WebGLRenderer({ antialias: true })
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    renderer.setClearColor(0xffffff)
+    el.appendChild(renderer.domElement)
+    renderer.domElement.setAttribute('role', 'img')
+    renderer.domElement.setAttribute('aria-label', '3D Scene 뷰포트 — 드래그로 회전, 휠로 확대/축소, 클릭으로 선택')
+    renderer.domElement.style.touchAction = 'none'
+
+    const scene = new THREE.Scene()
+    const camera = new THREE.PerspectiveCamera(45, 1, 10, 60000)
+    camera.up.set(0, 0, 1)
+    camera.position.set(1900, -1900, 1400)
+    const controls = new OrbitControls(camera, renderer.domElement)
+    controls.target.set(0, 0, 150)
+    controls.maxPolarAngle = Math.PI / 2 - 0.02 // 바닥 아래로 내려가지 않게
+    controls.minDistance = 300; controls.maxDistance = 9000
+    controls.update()
+
+    scene.add(new THREE.AmbientLight(0xffffff, 1.6))
+    const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(800, -600, 2000); scene.add(sun)
+
+    const grid = new THREE.GridHelper(4000, 16, 0xcbd5e1, 0xe5e9ef); grid.rotation.x = Math.PI / 2 // XZ → XY 평면
+    scene.add(grid)
+    const worldAxes = new THREE.AxesHelper(400); scene.add(worldAxes)
+
+    const tc = new TransformControls(camera, renderer.domElement)
+    tc.setMode('translate'); tc.setSpace('world'); tc.setSize(0.8)
+    const helper = tc.getHelper(); scene.add(helper)
+
+    const marker = new THREE.Group()
+    {
+      const m = new THREE.LineBasicMaterial({ color: 0xd97706 })
+      const pts = (a: number[][]) => new THREE.BufferGeometry().setFromPoints(a.map((v) => new THREE.Vector3(...(v as [number, number, number]))))
+      marker.add(new THREE.LineSegments(pts([[-60, 0, 0], [60, 0, 0], [0, -60, 0], [0, 60, 0], [0, 0, -60], [0, 0, 60]]), m))
+      marker.visible = false; scene.add(marker)
+    }
+    const links = new THREE.Group(); scene.add(links)
+
+    interface Obj { group: THREE.Group; geoKey: string; body: THREE.Object3D; axes: THREE.AxesHelper; label: THREE.Sprite; color: string }
+    const objs = new Map<string, Obj>()
+    let dragging: string | null = null
+    let disposed = false
+    let queued = false
+    const render = () => {
+      if (queued || disposed) return
+      queued = true
+      requestAnimationFrame(() => { queued = false; if (!disposed) renderer.render(scene, camera) })
+    }
+    controls.addEventListener('change', render)
+
+    const makeLabel = (text: string) => {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 64
+      const g = c.getContext('2d')!; g.font = '600 30px system-ui, sans-serif'; g.fillStyle = '#334155'; g.textBaseline = 'middle'; g.fillText(text, 6, 32)
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true }))
+      s.scale.set(320, 80, 1); s.center.set(0, 0.5); s.renderOrder = 10
+      return s
+    }
+
+    const buildBody = (name: string, geoKey: string, color: string) => {
+      const r = allResources(p.current.config).find((x) => x.name === name)!
+      const g = geometryOf(r)
+      const mat = new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.55, roughness: 0.6 })
+      let geo: THREE.BufferGeometry
+      if (g?.type === 'box') geo = new THREE.BoxGeometry(g.x, g.y, g.z)
+      else if (g?.type === 'sphere') geo = new THREE.SphereGeometry(g.r, 24, 16)
+      else if (g?.type === 'capsule') { geo = new THREE.CapsuleGeometry(g.r, g.l, 6, 16); geo.rotateX(Math.PI / 2) } // 축을 Z로
+      else geo = new THREE.OctahedronGeometry(35) // geometry 없음: 위치 표시용 마커
+      const mesh = new THREE.Mesh(geo, mat)
+      mesh.userData.name = name
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color }))
+      mesh.add(edges)
+      void geoKey
+      return mesh
+    }
+
+    const disposeObj = (o: THREE.Object3D) => o.traverse((c) => {
+      const m = c as THREE.Mesh
+      m.geometry?.dispose?.()
+      const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : []
+      for (const x of mats) { (x as THREE.SpriteMaterial).map?.dispose(); x.dispose() }
+    })
+
+    const sync = () => {
+      const { config, overrides, selected, mode, prefs, movingResource, target } = p.current
+      const poses = worldPoses(config, mode === 'monitor' ? overrides : {})
+      const rs = allResources(config)
+      const want = new Set<string>()
+      for (const r of rs) {
+        const pose = poses.get(r.name); if (!pose) continue
+        want.add(r.name)
+        const color = COLORS[typeOfApi(r.api)] ?? '#64748b'
+        const g = geometryOf(r)
+        const geoKey = JSON.stringify(g)
+        let o = objs.get(r.name)
+        if (o && (o.geoKey !== geoKey || o.color !== color)) { o.group.remove(o.body); disposeObj(o.body); o.body = buildBody(r.name, geoKey, color); o.group.add(o.body); o.geoKey = geoKey; o.color = color }
+        if (!o) {
+          const group = new THREE.Group()
+          const body = buildBody(r.name, geoKey, color); group.add(body)
+          const axes = new THREE.AxesHelper(90); group.add(axes)
+          const label = makeLabel(r.name); label.position.set(30, 0, 60); group.add(label)
+          scene.add(group)
+          o = { group, geoKey, body, axes, label, color }; objs.set(r.name, o)
+        }
+        if (dragging !== r.name) applyPose(o.group, pose)
+        o.axes.visible = prefs.frames
+        o.label.visible = prefs.names
+        const mesh = o.body as THREE.Mesh
+        const mat = mesh.material as THREE.MeshStandardMaterial
+        const sel = r.name === selected
+        mat.opacity = movingResource === r.name ? 0.85 : 0.55
+        mat.emissive.set(sel ? 0x1e293b : 0x000000); mat.emissiveIntensity = sel ? 0.5 : 0
+        ;((mesh.children[0] as THREE.LineSegments).material as THREE.LineBasicMaterial).color.set(sel ? '#0f172a' : color)
+      }
+      for (const [name, o] of [...objs]) if (!want.has(name)) { if (dragging === name) dragging = null; scene.remove(o.group); disposeObj(o.group); objs.delete(name) }
+
+      // 부모→자식 연결선 (Frame Graph 간선)
+      for (const c of [...links.children]) { links.remove(c); disposeObj(c) }
+      for (const r of rs) {
+        const w1 = poses.get(r.name); if (!w1) continue
+        const par = parentOf(r)
+        const w0 = par === WORLD ? ([0, 0, 0] as Vec3) : poses.get(par)?.p
+        if (!w0) continue
+        const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...w0), new THREE.Vector3(...w1.p)])
+        const line = new THREE.Line(geo, new THREE.LineDashedMaterial({ color: 0x94a3b8, dashSize: 25, gapSize: 20 }))
+        line.computeLineDistances(); links.add(line)
+      }
+
+      grid.visible = prefs.grid
+      marker.visible = !!target; if (target) marker.position.set(...target)
+
+      // Build 모드에서만 이동 기즈모를 붙인다.
+      const selObj = selected ? objs.get(selected) : undefined
+      if (mode === 'build' && selObj) { if (tc.object !== selObj.group) tc.attach(selObj.group) } else if (tc.object) tc.detach()
+      helper.visible = mode === 'build' && !!selObj
+      render()
+    }
+    api.current = { sync }
+
+    tc.addEventListener('dragging-changed', (e) => {
+      controls.enabled = !(e as unknown as { value: boolean }).value
+      if ((e as unknown as { value: boolean }).value) { dragging = p.current.selected; p.current.onGestureStart() } else dragging = null
+    })
+    tc.addEventListener('objectChange', () => {
+      const name = dragging; const o = name ? objs.get(name) : undefined
+      if (!name || !o) return
+      const l = localTranslationFor(p.current.config, name, [o.group.position.x, o.group.position.y, o.group.position.z])
+      if (l) p.current.onTranslate(name, { x: Math.round(l[0]), y: Math.round(l[1]), z: Math.round(l[2]) })
+      render()
+    })
+    tc.addEventListener('change', render)
+
+    // 클릭 선택: 드래그(회전)와 구분하기 위해 이동량으로 판정
+    const ray = new THREE.Raycaster(); const ndc = new THREE.Vector2()
+    let down: { x: number; y: number } | null = null
+    const onDown = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY } }
+    const onUp = (e: PointerEvent) => {
+      const d = down; down = null
+      if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4 || dragging || tc.dragging) return
+      const b = renderer.domElement.getBoundingClientRect()
+      ndc.set(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1)
+      ray.setFromCamera(ndc, camera)
+      const meshes = [...objs.values()].map((o) => o.body)
+      const hit = ray.intersectObjects(meshes, false)[0]
+      p.current.onSelect((hit?.object.userData.name as string | undefined) ?? null)
+    }
+    renderer.domElement.addEventListener('pointerdown', onDown)
+    renderer.domElement.addEventListener('pointerup', onUp)
+
+    const resize = () => {
+      const w = el.clientWidth, h = el.clientHeight
+      if (!w || !h) return
+      renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); render()
+    }
+    const ro = new ResizeObserver(resize); ro.observe(el); resize()
+    sync()
+
+    return () => {
+      disposed = true; api.current = null
+      ro.disconnect()
+      renderer.domElement.removeEventListener('pointerdown', onDown); renderer.domElement.removeEventListener('pointerup', onUp)
+      controls.dispose(); tc.dispose()
+      scene.traverse((o) => disposeObj(o))
+      renderer.dispose(); renderer.domElement.remove()
+    }
+  }, [])
+
+  // props가 바뀔 때마다 씬을 in-place로 맞춘다.
+  useEffect(() => { api.current?.sync() })
+
+  return <div ref={host} className="h-full w-full bg-white" data-testid="scene-viewport" />
+}
+
+const _m = new THREE.Matrix4()
+function applyPose(g: THREE.Group, pose: Pose) {
+  const r = pose.r
+  _m.set(r[0], r[1], r[2], 0, r[3], r[4], r[5], 0, r[6], r[7], r[8], 0, 0, 0, 0, 1)
+  g.quaternion.setFromRotationMatrix(_m)
+  g.position.set(...pose.p)
+}

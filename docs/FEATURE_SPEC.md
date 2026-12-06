@@ -1,0 +1,92 @@
+# FEATURE SPEC — 화면별 기능과 우선순위
+
+P0 핵심 · P1 후속 · P2 고급. 우선순위는 **학습 프로젝트용**이며 Viam의 실제 우선순위가 아님.
+학습 비중이 높은 영역(★): **Configure, Mock Runtime(Control), 3D Scene**.
+
+표기: ✅확인 🟡부분 🧪제안
+
+## 1. Fleet
+| 기능 | P | 근거 |
+|---|---|---|
+| Location CRUD (3단계 중첩) | P0 | ✅ |
+| Machine CRUD / 이동(같은 org 내) / 삭제 | P0 | ✅ (org 간 이동 불가) |
+| Connection Status: Online / Offline / Awaiting setup | P0 | 🟡 |
+| Machine Part (1 machine → N part) | P1 | ✅ |
+| Fragment CRUD, 적용, `$variable`, version tag | P1 | ✅ |
+| Dashboards (가상 센서 차트, Recharts) | P1 | 🟡 |
+| Fleet Deployment, Alerts | P2 | 🧪 |
+
+## 2. Configure ★
+| 기능 | P | 비고 |
+|---|---|---|
+| Builder: Resource 목록·검색·유형 필터(Component/Service/Module) | P0 | |
+| Add Resource → Model 선택 다이얼로그 | P0 | |
+| Dependency Graph (React Flow), depends_on 편집 | P0 | |
+| Attributes 폼 (모델별 Zod 스키마에서 생성) | P0 | |
+| JSON 모드 (Monaco) — Builder와 **동일 store** | P0 | ✅ 공식도 동일 config 편집 |
+| Save / Discard / Unsaved 경고 | P0 | |
+| Validation: 이름 중복(**머신 전체 유일**), 필수값, 순환/미존재 depends_on, 예약어 `builtin` | P0 | ✅ |
+| "Config out of date" 충돌 흐름 (Merge / Save anyway / Discard) | P1 | ✅ 공식 UX를 모방 |
+| Frame 편집: parent, translation(mm), orientation, geometry | P1 | ✅ 기본 parent=`world` |
+| History: 저장 리비전, Diff, 복구 | P1 | 🧪 (공식 UI 미확인) |
+| Data Capture 설정 (주기·메서드) | P1 | ✅ capture/sync는 별개 단계 |
+| Test Panel (리소스 단위) | P1 | ✅ |
+| Remote Parts / AI Assistant | P2 | |
+
+Component 우선 지원: Board, Motor, Servo, Camera, Sensor, Arm, Gripper (+Base, Generic은 Phase 3 이후).
+Config 구조는 `components[] / services[] / modules[]` + `name, api, model, attributes, depends_on, frame`. 공식 문서에서 `api`(현행)와 `type`(구 템플릿 표기) 혼용 확인 → `api` 사용.
+
+## 3. Control ★ (Mock Runtime)
+Configure의 리소스 → 카드 자동 생성 (`resourceType → CardComponent` 레지스트리).
+| 리소스 | 명령 | RuntimeState |
+|---|---|---|
+| Motor | SetPower, GoFor, Stop | power, rpm, position, isMoving |
+| Servo | Move, GetPosition, Stop | angle |
+| Arm | MoveToJointPositions | joints[] |
+| Gripper | Open, Grab, Stop | state |
+| Board | GPIO Get/Set | pins{} |
+| Camera | GetImage | (Observation 생성) |
+| Sensor | GetReadings | (Observation 생성) |
+| Base | MoveStraight, Spin, Stop | v, ω |
+| Generic | DoCommand(JSON) | - |
+모든 명령 → `Command` 기록 → `RuntimeState` 갱신 → `LogEvent` 생성(자동). Code Sandbox는 **미리 정의된 가상 명령만** 실행(코드 eval 금지).
+
+## 4. Logs
+Level(DEBUG/INFO/WARN/ERROR, 기본 INFO ✅), Keyword(+regex ✅), Time range/Live ✅, Source(리소스명 ✅), Pause, Detail, JSON/CSV Export.
+
+## 5. Connect
+Machine ID/Part ID/가상 address, 가상 API Key(ID·마스킹 값, 값은 생성 시 1회만 표시 ✅), Python/TS/Go 예제는 **현재 config의 리소스명으로 동적 생성**. 모든 인증정보에 `MOCK` 배지. 실제 호출 없음.
+
+## 6. 3D Scene ★
+> **Phase 4 구현 메모 (학습용 결정)**: 렌더러는 **three.js**(WebGLRenderer + OrbitControls + TransformControls, Z-up·mm 그대로)를 직접 사용한다(R3F 미사용 — 씬 객체를 이름으로 유지해 in-place 갱신하는 구조를 코드에서 그대로 보이게 하기 위함). 처음엔 Canvas 2D 직접 투영으로 만들었으나 조명·깊이 정렬·기즈모 품질 한계로 교체했다. Build는 월드 축 이동 기즈모(+ Details 수치 입력)만 지원하고 회전 기즈모·cylinder·Obstacle·Snapping은 미구현. Move 모드는 Motion 탭으로 통합, Replay는 제외.
+| 기능 | P |
+|---|---|
+| R3F Viewport, Orbit/Pan/Zoom, Grid, Axes | P1 |
+| World Panel (Frame Tree) / Details Panel (parent, local·world pose, geometry) | P1 |
+| Monitor Mode (읽기 전용, 런타임 상태 반영) | P1 |
+| Build Mode: Translate/Rotate, geometry(box/sphere/capsule/cylinder), Undo/Redo, Save→Config | P1 |
+| "Frameless components" 그룹 + Add frame | P1 ✅ |
+| Obstacle 추가 (`rdk:builtin:obstacle`, geometries attr) | P2 ✅ |
+| Local/World, Snapping, Point Cloud, Trajectory | P2 |
+| Move 모드 / Replay 모드 | P2 (Move는 Motion과 통합 가능) |
+| STL/GLTF Import | P2 🧪 (공식 UX 미확인 — 제안 기능) |
+단위: 위치 mm. 빌드모드 저장 시 orientation은 `ov_degrees`로 재기록 ✅ (kinematic only, 물리엔진 아님).
+
+## 7. Motion
+리소스 선택, Motion service(`builtin`), Reference frame(기본 `world`), Target pose(mm), Constraints(JSON, 선택), Execute/Stop, 상태 `Planning→Moving→Completed|Failed`. 구현은 **선형 보간 Mock Motion**이며 UI에 항상 `Mock Motion` 배지(역기구학·충돌회피 없음).
+
+## 8. Data / 9. Registry / 10. Organization
+> **Phase 5 구현 메모**: Observation의 `tags`는 검색용 메타데이터, 학습용 정답 라벨은 별도 `Annotation`(분류 1개/이미지, bbox 다수)으로 분리했다(🧪 학습용 구분 — 공식 문서는 분류 라벨을 'tag'로 부른다). Dataset은 Observation을 복사하지 않고 참조하며 이미지만 담는다. 학습 가능 기준(이미지 ≥4, 분류 라벨 ≥2종 / bbox ≥1)과 Mock 지표 공식은 임의 값이다. Registry는 정적 가상 모듈 3종 + 내가 학습한 Model이며, Add to Machine은 설정 저장까지 한 번에 처리한다(학습용 단순화). 추가된 모듈 리소스가 `modules[]`에 없으면 `MODULE_MISSING` 경고.
+- Data: 이미지·센서 목록, 필터(Location/Machine/Component/기간/Tag), 상세, Dataset(추가/제외), Classification tag(이미지 전체)·Bounding box(detection), Mock Training Job(Pending→Running→Completed|Failed, 가상 지표 `MOCK`), 완료 시 Registry에 가상 Model 등록.
+- Registry: 검색, 유형 필터(Module/Model/Fragment/…), 상세, semver 버전(미고정=자동 최신 ✅), Add to Machine → **Configure에 modules[] + 리소스 생성** (공식: modules 항목 `type:"registry", name, module_id, version`).
+- Organization: Members, Role(Owner/Operator/Member ✅), Scope(org/location/machine ✅), API Key(Owner/Operator, 값 1회 노출 ✅), Billing(owner 전용 ✅), Audit(🧪). 클라이언트 권한 체크는 **UX일 뿐 보안이 아님**.
+
+> **Phase 6 구현 메모**: ① Fragment는 머신 설정의 `fragments: [{id, variables?, version?}]` **참조**만 저장하고(복사 안 함), 실제 실행/검증은 `expandFragments`가 만든 *effective config*를 쓴다(`ConfigService.loadEffective/validate`). `version` 생략=최신 따라가기, 숫자=고정, 영문 시작 문자열=태그(🧪 학습용 설계). 변수는 `$name`/`${name}`, 머신의 `variables`가 Fragment 기본값을 덮어쓴다. 이름 충돌은 오류(Viam의 덮어쓰기 `fragment_mods`는 미구현 🟡). Fragment가 새 revision/태그 이동으로 effective 설정이 바뀌면 참조 머신만 `fragment.changed`로 reconfigure. ② Dashboard의 센서값은 (머신, 센서, 시각)의 결정적 **가상 신호**이며 Data 캡처와 무관(🧪). ③ Organization의 `can(role, action)`은 UX 가드이며 보안이 아니다. 아래 표는 *초안*이고 실제 구현 매트릭스는 `src/domain/organization.ts`(Owner 전부, Member=Billing·멤버/키 관리 제외, Operator=조회+Control)를 따른다.
+
+### 권한 매트릭스(초안, 🟡 — Phase 6 이전 fine-grained-permissions 문서 추가 조사 필요)
+| 기능 | Owner | Operator | Member |
+|---|---|---|---|
+| Configure/Logs/Connect 탭 | ✔ | ✘ | access policy 의존 |
+| Control 탭 | ✔ | ✔ | access policy 의존 |
+| Config 편집 | ✔ | ✘ | ✘ |
+| Billing / 조직·모듈 삭제 | ✔ | ✘ | ✘ |

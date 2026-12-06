@@ -1,0 +1,84 @@
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+
+/** Phase 6 보강 시나리오(17~19): Fragment 적용·버전, Role 가드·API Key, Dashboard. 독립된 컨텍스트(새 IndexedDB). */
+test.describe.configure({ mode: 'serial' })
+test.use({ actionTimeout: 8_000 })
+
+let ctx: BrowserContext
+let page: Page
+test.beforeAll(async ({ browser }) => {
+  ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  await ctx.route(/cdn\.jsdelivr\.net|unpkg\.com/, (r) => r.abort())
+  page = await ctx.newPage()
+})
+test.afterAll(async () => { await ctx.close() })
+
+test('17. Fragment 생성 → 변수와 함께 Machine에 적용 → effective 설정·Dashboard에 반영, 로컬 설정엔 참조만', async () => {
+  await page.goto('/fleet/fragments')
+  await page.getByRole('button', { name: '새 Fragment' }).click()
+  await page.getByLabel('Fragment 이름').fill('zone-sensor')
+  await page.getByRole('dialog').getByRole('button', { name: '만들기' }).click()
+  // form_input/fill은 JSON을 그대로 넣는다
+  await page.getByLabel('Fragment 설정 JSON').fill(JSON.stringify({ components: [{ name: 'temp-${zone}', api: 'rdk:component:sensor', model: 'fake', attributes: {} }], services: [], modules: [] }))
+  await page.getByLabel('변수 기본값 JSON').fill('{"zone":"a"}')
+  await page.getByLabel('태그(선택)').fill('stable')
+  await page.getByRole('button', { name: '새 버전으로 저장' }).click()
+  await expect(page.getByRole('list', { name: '버전 이력' })).toContainText('stable')
+
+  await page.getByRole('button', { name: 'Apply to Machine' }).click()
+  await page.getByLabel('대상 Machine').selectOption({ label: 'helix-arm' })
+  await page.getByLabel('Fragment 버전').selectOption('stable')
+  await page.getByLabel('변수 zone').fill('b')
+  await page.getByRole('button', { name: '적용하고 저장' }).click()
+  await expect(page.getByRole('dialog').getByRole('status')).toContainText('source=fragment')
+  await page.getByRole('dialog').getByRole('button', { name: '닫기', exact: true }).last().click()
+  await expect(page.getByRole('table', { name: 'Fragment 사용 현황' })).toContainText('helix-arm')
+  await expect(page.getByRole('table', { name: 'Fragment 사용 현황' })).toContainText('태그 stable')
+
+  // 사용 중인 Fragment는 삭제 불가
+  await page.getByRole('button', { name: 'Fragment 삭제' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: '삭제', exact: true }).click()
+  await expect(page.getByText(/사용 중이라 삭제할 수 없습니다/)).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: '취소' }).click()
+
+  // Dashboard: Fragment가 만든 temp-b 센서 차트
+  await page.goto('/fleet/dashboards')
+  await page.getByLabel('대시보드 Machine').selectOption({ label: 'helix-arm (Laboratory)' })
+  await expect(page.getByLabel('temp-b 차트')).toBeVisible()
+  await expect(page.getByTestId('kpi-Fragment 사용')).toHaveText('1/1')
+})
+
+test('18. Role Switcher: Operator는 Configure·Organization 접근 차단(UX 가드), Billing은 Owner만', async () => {
+  await page.goto('/organization?tab=billing')
+  await expect(page.getByText('Learning (무료)')).toBeVisible()
+  await page.getByLabel('Mock role').selectOption('member')
+  await expect(page.getByRole('alert').filter({ hasText: '접근 권한이 없습니다' })).toContainText('org.billing')
+  // Role은 메모리 상태(새로고침하면 owner로 초기화) → 전환 후에는 클라이언트 내비게이션만 쓴다
+  await page.goto('/fleet/machines')
+  await page.getByLabel('Mock role').selectOption('operator')
+  await page.getByRole('link', { name: 'helix-arm' }).first().click()
+  await expect(page.getByText('이 역할은 이 탭을 볼 수 없습니다')).toBeVisible()
+  await page.getByRole('tab', { name: 'Control' }).click()
+  await expect(page.getByText('이 역할은 이 탭을 볼 수 없습니다')).toHaveCount(0)
+  await page.getByLabel('Mock role').selectOption('owner')
+})
+
+test('19. API Key: 비밀값은 생성 직후 한 번만 보이고 목록엔 마스킹, 마지막 Owner 보호', async () => {
+  await page.goto('/organization?tab=api-keys')
+  await page.getByRole('button', { name: '키 만들기' }).click()
+  await page.getByLabel('키 이름').fill('ci-key')
+  await page.getByRole('dialog').getByRole('button', { name: '만들기' }).click()
+  const secret = (await page.getByTestId('api-key-secret').textContent())!
+  expect(secret).toMatch(/^mock_[0-9a-f]{48}$/)
+  await page.getByRole('button', { name: '저장했습니다' }).click()
+  const table = page.getByRole('table', { name: 'API Key 목록' })
+  await expect(table).toContainText('ci-key')
+  await expect(table).not.toContainText(secret)
+  await page.reload()
+  await expect(page.getByRole('table', { name: 'API Key 목록' })).not.toContainText(secret)
+
+  await page.goto('/organization?tab=members')
+  const owner = page.getByRole('row', { name: /Me \(Mock\)/ })
+  await owner.getByRole('button', { name: '제거' }).click()
+  await expect(page.getByText(/마지막 Owner/)).toBeVisible()
+})

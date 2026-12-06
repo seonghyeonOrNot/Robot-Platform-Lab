@@ -1,0 +1,83 @@
+'use client'
+import { useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
+import clsx from 'clsx'
+import { Redo2, Undo2 } from 'lucide-react'
+import { ResizablePanels } from '@/components/layout/resizable-panels'
+import { UnsavedBar } from '@/components/builder/unsaved-bar'
+import { MockBadge } from '@/components/common/ui'
+import type { Machine, MachinePart } from '@/domain/models/fleet'
+import { addFrame, setTranslation } from '@/domain/models/config-ops'
+import { validateFrames } from '@/domain/validation/config'
+import { useConfigStore, useExpanded } from '@/stores/config-store'
+import { NO_OVERRIDES, useMotionStore } from '@/stores/motion-store'
+import { useSceneStore } from '@/stores/scene-store'
+import { FrameDetails } from './frame-details'
+import { SceneCanvas, type ScenePrefs } from './scene-canvas'
+import { WorldTree } from './world-tree'
+
+const MODES = [
+  { id: 'monitor', label: 'Monitor', hint: '저장된 설정 + 런타임 상태(읽기 전용)' },
+  { id: 'build', label: 'Build', hint: 'draft 편집 → Save 시 새 revision' },
+] as const
+
+export function SceneView({ machine, part }: { machine: Machine; part: MachinePart | undefined }) {
+  const mode = useSearchParams().get('mode') === 'build' ? 'build' : 'monitor'
+  const { load, session, loading, selected, select, version } = useConfigStore()
+  const { begin, live, apply, undo, redo, reset, past, future } = useSceneStore()
+  const overrides = useMotionStore((s) => s.overrides[machine.id] ?? NO_OVERRIDES)
+  const motion = useMotionStore((s) => s.states[machine.id])
+  const [prefs, setPrefs] = useState<ScenePrefs>({ grid: true, frames: true, names: true })
+  useEffect(() => { if (part) void load(part.id) }, [part, load])
+  useEffect(() => { reset() }, [version, part?.id, reset])
+  // 모드 전환 시 Undo 기록은 유지하되 Monitor에서는 편집 불가
+  const local = session ? (mode === 'build' ? session.draft : session.saved) : null
+  const ex = useExpanded(local)
+  const config = local ? ex.config : null
+  const frameIssues = useMemo(() => (config ? validateFrames(config) : []), [config])
+  if (!part) return <div className="p-6 text-muted">이 Machine에 Part가 없습니다.</div>
+  if (loading || !session || !config) return <div className="p-6 text-muted" role="status">설정 불러오는 중…</div>
+  const editable = mode === 'build'
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex items-center gap-3 border-b border-line bg-bg px-4 py-2">
+        <div className="flex gap-1" role="tablist" aria-label="Scene 모드">
+          {MODES.map((m) => (
+            <Link key={m.id} replace role="tab" aria-label={m.label} aria-selected={mode === m.id} title={m.hint} href={`/machines/${machine.id}/scene?mode=${m.id}`}
+              className={clsx('rounded border px-3 py-1 text-sm font-medium', mode === m.id ? 'border-accent bg-accent-soft text-accent' : 'border-line text-muted hover:text-ink')}>{m.label}</Link>
+          ))}
+          <Link href={`/machines/${machine.id}/motion`} title="Move 모드는 Motion 탭과 통합했습니다 (학습용 단순화)" className="rounded border border-dashed border-line px-3 py-1 text-sm text-muted hover:text-ink">Move → Motion</Link>
+          <span title="Replay는 이번 범위에서 제외(P2)" className="rounded border border-dashed border-line px-3 py-1 text-sm text-muted/60">Replay (P2)</span>
+        </div>
+        {editable && <>
+          <button className="btn" aria-label="Undo" disabled={past.length === 0} onClick={undo}><Undo2 size={14} />Undo</button>
+          <button className="btn" aria-label="Redo" disabled={future.length === 0} onClick={redo}><Redo2 size={14} />Redo</button>
+        </>}
+        <div className="ml-auto flex items-center gap-3 text-xs text-muted">
+          {(['grid', 'frames', 'names'] as const).map((k) => (
+            <label key={k} className="flex items-center gap-1"><input type="checkbox" checked={prefs[k]} onChange={(e) => setPrefs({ ...prefs, [k]: e.target.checked })} />{k === 'grid' ? '격자' : k === 'frames' ? '축' : '이름'}</label>
+          ))}
+        </div>
+      </div>
+      {editable
+        ? <UnsavedBar source="scene" />
+        : <div className="flex items-center gap-2 border-b border-line bg-panel px-4 py-1.5 text-xs text-muted">저장된 v{version} 설정을 표시합니다. 편집하려면 Build 모드로 전환하세요.
+            {motion && motion.status !== 'idle' && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800">Motion: {motion.status}{motion.resource ? ` · ${motion.resource}` : ''}</span>}
+            <MockBadge>Mock Scene</MockBadge></div>}
+      {editable && <div className="border-b border-line bg-amber-50 px-4 py-1 text-xs text-amber-900" role="note">Build 모드: 객체를 선택하고 축 핸들을 끌거나 Details에서 값을 바꾸세요. Save 전까지 Runtime에는 반영되지 않습니다.</div>}
+      {frameIssues.some((i) => i.severity === 'error') && <div role="alert" className="border-b border-red-200 bg-red-50 px-4 py-1 text-xs text-err">Frame 오류: {frameIssues.filter((i) => i.severity === 'error').map((i) => i.message).join(' · ')}</div>}
+      <div className="flex min-h-0 flex-1 flex-col">
+        <ResizablePanels storageKey="scene" initial={240} rightInitial={320}
+          left={<WorldTree config={config} selected={selected} onSelect={select} editable={editable} onAddFrame={(n) => { apply((c) => addFrame(c, n)); select(n) }} />}
+          right={<FrameDetails config={config} name={selected} editable={editable && !(selected && ex.provenance[selected])} overrides={mode === 'monitor' ? overrides : NO_OVERRIDES} />}>
+          <SceneCanvas config={config} overrides={overrides} selected={selected} mode={mode} prefs={prefs}
+            movingResource={motion?.status === 'moving' ? motion.resource : null} target={mode === 'monitor' && motion && (motion.status === 'moving' || motion.status === 'planning') ? motion.target : null}
+            onSelect={select} onGestureStart={begin}
+            onTranslate={(n, t) => live((c) => setTranslation(c, n, t))} />
+        </ResizablePanels>
+      </div>
+    </div>
+  )
+}
