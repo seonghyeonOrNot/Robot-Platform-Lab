@@ -169,7 +169,7 @@ export function effectiveSpeed(config: MachineConfig, m: CapabilityMove, opt?: n
 /**
  * 순수 함수: 동작 → 시간순 상태(프레임). 단계는 정의한 순서대로(1→2→3, repeat번), 한 단계 안의 관절은 동시에 움직인다.
  * 각 관절은 자기 속도로 목표까지 직선 이동하고 먼저 도착하면 기다린다. 모든 이동이 끝나면 hold_ms만큼 유지한다.
- * @param start 시작 각도(관절 각도). 없으면 하드 범위 중앙, 그것도 모르면 0.
+ * @param start 시작 각도(관절 각도). 없으면 기준 자세 0°(0이 하드 범위 밖이면 범위 중앙).
  */
 export function planCapability(config: MachineConfig, cap: Capability, start: Record<string, number> = {}, opts: PlanOptions = {}): Plan {
   const tickMs = opts.tickMs ?? 200
@@ -178,7 +178,8 @@ export function planCapability(config: MachineConfig, cap: Capability, start: Re
   const cur: Record<string, number> = {}
   for (const j of joints) {
     const r = res.find((x) => x.name === j); const rg = r ? limitsOf(r).range : undefined
-    cur[j] = start[j] ?? (rg ? (rg.lo + rg.hi) / 2 : 0)
+    // 기본 시작점 = 기준 자세(관절 0°). Mock 런타임이 시작하는 자세와 같다. 0이 범위 밖이면 범위 중앙.
+    cur[j] = start[j] ?? (rg && (rg.lo > 0 || rg.hi < 0) ? (rg.lo + rg.hi) / 2 : 0)
   }
   const frames: PlanFrame[] = [{ step: 0, phase: 'move', t: 0, pose: { ...cur } }]
   const steps: PlanStepSummary[] = []

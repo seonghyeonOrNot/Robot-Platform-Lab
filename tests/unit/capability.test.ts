@@ -109,3 +109,14 @@ describe('MJCF 가져오기 결과와의 연동', () => {
     expect(validateCapabilities({ ...base, capabilities: [shake([-170, 30, 0])] } as MachineConfig)[0]!.code).toBe('CAP_OUT_OF_HARD')
   })
 })
+
+describe('기본 시작점', () => {
+  it('0°가 범위 안이면 기준 자세 0°에서, 밖이면 범위 중앙에서 시작한다', () => {
+    const c: Capability = { name: 'p', source: 'estimate', steps: [{ moves: [{ resource: 'head_yaw', to_deg: 10 }, { resource: 'neck_pitch', to_deg: 10 }] }] }
+    const first = planCapability(cfg([c]), c).frames[0]!.pose
+    expect(first.head_yaw).toBe(0)
+    const shifted = servo('knee', { limits: { range_deg: [20, 100] } })
+    const k: Capability = { name: 'k', source: 'estimate', steps: [{ moves: [{ resource: 'knee', to_deg: 50 }] }] }
+    expect(planCapability(cfg([k], [shifted]), k).frames[0]!.pose.knee).toBe(60)
+  })
+})

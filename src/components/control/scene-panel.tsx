@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Box, ChevronRight } from 'lucide-react'
 import { SceneCanvas } from '@/components/scene/scene-canvas'
 import { useVisuals } from '@/components/scene/use-visuals'
@@ -16,6 +16,7 @@ export function ControlScenePanel({ partId, config, states, focused, onFocus }: 
   partId: string | undefined; config: MachineConfig; states: Record<string, RuntimeState> | undefined; focused: string | null; onFocus: (n: string | null) => void
 }) {
   const [open, setOpen] = useState(true)
+  useEffect(() => { if (window.innerWidth < 1100) setOpen(false) }, []) // 좁은 창에서는 카드가 우선: 처음엔 접어 둔다
   const { visuals, loadMesh } = useVisuals(partId)
   if (!open) return (
     <button className="btn m-3 h-fit shrink-0 self-start" aria-label="3D 패널 열기" onClick={() => setOpen(true)}><Box size={14} />3D</button>)

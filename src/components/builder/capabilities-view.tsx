@@ -45,6 +45,7 @@ export function CapabilitiesView() {
   // ───── 시뮬레이션 ─────
   const plan = useMemo(() => (cap ? planCapability(ex.config, cap, {}, { tickMs: 100 }) : null), [ex.config, cap])
   const [t, setT] = useState(0); const [playing, setPlaying] = useState(false); const [rate, setRate] = useState(1)
+  const simRef = useRef<HTMLElement>(null)
   const planRef = useRef(plan); planRef.current = plan
   useEffect(() => { setT(0); setPlaying(false) }, [cap?.name])
   useEffect(() => {
@@ -128,13 +129,13 @@ export function CapabilitiesView() {
                   {issues.map((i, n) => <li key={n} className={i.severity === 'error' ? 'text-err' : 'text-amber-800'}>{i.severity === 'error' ? '오류' : '경고'} · {i.message.replace(`동작 "${cap.name}": `, '')}</li>)}
                 </ul>)}
 
-              <section className="card p-4" aria-label="시뮬레이션">
+              <section ref={simRef} className="card scroll-mt-4 p-4" aria-label="시뮬레이션">
                 <div className="mb-3 flex items-center gap-2">
                   <h3 className="text-sm font-semibold">시뮬레이션 (저장하지 않은 정의도 미리 재생)</h3>
                   <span className="text-xs text-muted">총 {plan ? (plan.durationMs / 1000).toFixed(1) : 0}초 · {plan?.steps.length ?? 0}단계</span>
                   <span className="ml-auto flex items-center gap-1">
                     <select className="input !w-20" aria-label="재생 배속" value={rate} onChange={(e) => setRate(Number(e.target.value))}>{[1, 2, 4].map((x) => <option key={x} value={x}>{x}x</option>)}</select>
-                    <button className="btn btn-primary" aria-label={playing ? '일시정지' : '재생'} disabled={!plan || plan.durationMs === 0} onClick={() => { if (finished) setT(0); setPlaying((p) => !p) }}>{playing ? <Pause size={14} /> : <Play size={14} />}{playing ? '일시정지' : '재생'}</button>
+                    <button className="btn btn-primary" aria-label={playing ? '일시정지' : '재생'} disabled={!plan || plan.durationMs === 0} onClick={() => { if (finished) setT(0); setPlaying((p) => !p); simRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }}>{playing ? <Pause size={14} /> : <Play size={14} />}{playing ? '일시정지' : '재생'}</button>
                     <button className="btn" aria-label="처음으로" onClick={() => { setPlaying(false); setT(0) }}><RotateCcw size={14} /></button>
                   </span>
                 </div>
