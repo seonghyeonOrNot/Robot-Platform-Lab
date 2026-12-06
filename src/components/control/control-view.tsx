@@ -1,5 +1,5 @@
 'use client'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import clsx from 'clsx'
@@ -14,6 +14,7 @@ import { useRuntimeStore } from '@/stores/runtime-store'
 import { CARD_REGISTRY } from './cards'
 import { CodeSandbox } from './code-sandbox'
 import { ActionsPanel } from './actions-panel'
+import { ControlScenePanel } from './scene-panel'
 
 const NO_COMMANDS: CommandRecord[] = [] // 셀렉터는 안정적인 참조를 반환해야 한다(매번 [] 생성 시 무한 렌더)
 
@@ -27,6 +28,7 @@ export function ControlView({ machine, part }: { machine: Machine; part: Machine
   const setStatus = useFleetStore((s) => s.setStatus)
   const online = machine.status === 'online'
   const expanded = useExpanded(session?.saved)
+  const [focused, setFocused] = useState<string | null>(null)
 
   useEffect(() => { if (part) void load(part.id) }, [part, load])
   useEffect(() => { if (online) void sync(machine.id) }, [online, machine.id, sync])
@@ -57,9 +59,13 @@ export function ControlView({ machine, part }: { machine: Machine; part: Machine
           <EmptyState title="제어할 컴포넌트가 없습니다" hint="Configure에서 컴포넌트를 추가하고 Save하면 여기에 제어 카드가 자동으로 생성됩니다."
             action={<Link className="btn btn-primary" href={`/machines/${machine.id}/configure`}>Configure로 이동</Link>} />
         ) : (
-          <div className="p-5">
-            <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]">
-              {cards.map((c) => { const Card = CARD_REGISTRY[typeOfApi(c.api)]!; return <Card key={c.name} machineId={machine.id} resource={c} state={states?.[c.name]} disabled={!online} /> })}
+          <div className="flex items-start">
+          <div className="min-w-0 flex-1 p-5">
+            <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(280px,1fr))]">
+              {cards.map((c) => { const Card = CARD_REGISTRY[typeOfApi(c.api)]!; return (
+                <div key={c.name} onPointerDownCapture={() => setFocused(c.name)} onFocusCapture={() => setFocused(c.name)}
+                  className={clsx('rounded-lg', focused === c.name && 'ring-2 ring-accent')}>
+                  <Card machineId={machine.id} resource={c} state={states?.[c.name]} disabled={!online} /></div>) })}
             </div>
             {comps.length > cards.length && <p className="mt-3 text-xs text-muted">제어 카드가 없는 유형 {comps.length - cards.length}개는 표시하지 않았습니다.</p>}
             <section className="card mt-6" aria-label="최근 명령">
@@ -73,6 +79,8 @@ export function ControlView({ machine, part }: { machine: Machine; part: Machine
                   </li>))}</ul>
               )}
             </section>
+          </div>
+          <ControlScenePanel partId={part?.id} config={expanded.config} states={states} focused={focused} onFocus={setFocused} />
           </div>
         )}
       </div>

@@ -96,6 +96,9 @@ Machine ID/Part ID/가상 address, 가상 API Key(ID·마스킹 값, 값은 생�
 `src/domain/mjcf.ts`의 `importMjcf`/`mergeImported`. body→frame, hinge 관절→servo, 최상위 body→base, site→sensor/generic. m→mm, 회전은 quaternion. 서보 범위는 0 기반(min=0,max=hi-lo)이며 원본 범위는 `attributes.mjcf.range_deg`. 저장은 `ConfigService.save(source='import')` 한 경로. Open Duck Mini V2(관절 14·리소스 20개)로 검증.
 
 
+### Control의 3D 패널 🧪
+Control → Resources 탭 오른쪽에 접을 수 있는 3D 패널(`control/scene-panel.tsx`). 3D Scene Monitor와 같은 렌더러·저장된 설정·런타임 servo 상태를 읽기만 하며, 카드를 누르면 해당 부품이 강조된다. 화면을 오가지 않고 서보 움직임을 본다.
+
 ### Capabilities (Phase 6 이후 추가) 🧪
 `src/domain/capability.ts`, `capability-service.ts`. 동작을 단계(steps) 순서로 정의 → `planCapability`가 단계별 이동·유지 프레임을 계산 → 같은 계획을 (a) Configure의 로컬 시뮬레이션과 (b) Control → Actions의 Mock 실행이 공유. 실행은 한계 위반·오프라인·중복 실행을 거부하고 로그(source=capability)를 남기며 Machine offline/삭제/설정 저장 시 자동 정지. 수치 출처 필드로 신뢰도를 구분. 정기구학 🧪: `worldPoses(config, overrides, jointAngles)`가 로컬 회전 = 기준 회전 ∘ Rot(축, θ)로 계산(축은 MJCF 가져오기 때 `attributes.mjcf.axis`에 저장, hinge만). 자식 Frame과 STL 형상이 부모 관절을 따라 움직인다. 입력: Capability 시뮬레이션 미리보기 · Control → Actions 실행 · 3D Scene Monitor(런타임 servo 상태, 관절각 = servo 각도 + zero_offset). Build 모드는 기준 자세. 관절 pos 오프셋·ball/slide 관절·충돌 검사는 미지원.
 

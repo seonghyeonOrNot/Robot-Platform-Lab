@@ -200,6 +200,9 @@ test('23. Capabilities: 단계별 동작 정의 → 한계 검증 → 시뮬레�
 
   // Control → Actions: Mock 로봇에서 실행
   await page.getByRole('tab', { name: 'Control' }).click()
+  await expect(page.getByLabel('3D 패널', { exact: true })).toBeVisible() // Resources 탭: 카드 곁 3D 패널
+  await page.getByLabel('3D 패널 접기').click()
+  await expect(page.getByLabel('3D 패널 열기')).toBeVisible()
   await page.getByRole('tab', { name: 'Actions' }).click()
   await page.getByRole('button', { name: 'head_shake 실행' }).click()
   await expect(page.getByTestId('action-status')).toHaveAttribute('data-status', 'completed', { timeout: 20_000 })
