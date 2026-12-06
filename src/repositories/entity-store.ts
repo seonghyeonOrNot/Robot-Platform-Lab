@@ -17,8 +17,8 @@ export class MemoryStore<T extends { id: string }> implements EntityStore<T> {
 }
 
 const DB_NAME = 'robot-platform-lab'
-const DB_VERSION = 5
-export const STORES = ['organizations', 'locations', 'machines', 'parts', 'configs', 'revisions', 'logs', 'observations', 'annotations', 'datasets', 'datasetItems', 'jobs', 'mlModels', 'fragments', 'fragmentRevisions', 'members', 'apiKeys'] as const
+const DB_VERSION = 6
+export const STORES = ['organizations', 'locations', 'machines', 'parts', 'configs', 'revisions', 'logs', 'observations', 'annotations', 'datasets', 'datasetItems', 'jobs', 'mlModels', 'fragments', 'fragmentRevisions', 'members', 'apiKeys', 'meshAssets', 'visualSets'] as const
 export type StoreName = (typeof STORES)[number]
 
 let dbPromise: Promise<IDBPDatabase> | null = null

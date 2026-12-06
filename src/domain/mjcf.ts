@@ -4,7 +4,8 @@
  * 🧪 학습용 매핑 규칙(Viam 공식 기능이 아님):
  *  - 관절(hinge/slide/ball)이 있는 body → 컴포넌트 1개(hinge=servo, 그 외=generic). 이름은 관절 이름.
  *  - 최상위 body(worldbody 직속) → `base` 컴포넌트. 관절 없는 중간 body는 리소스로 만들지 않고 좌표만 합성해 아래로 넘긴다.
- *  - 이름 있는 site → 컴포넌트(imu는 sensor, 나머지 generic). geom/mesh/inertial/actuator는 가져오지 않는다.
+ *  - 이름 있는 site → 컴포넌트(imu는 sensor, 나머지 generic). inertial/actuator/충돌체는 가져오지 않는다.
+ *  - mesh geom(시각용)은 설정이 아니라 `visuals`로 따로 반환한다(리소스 frame 기준 위치·회전·색·스케일). STL 본문은 Asset 저장소에 둔다.
  *  - 각 리소스의 frame.parent는 "가장 가까운 상위 리소스". 단위 변환: m → mm, 회전은 quaternion(w,x,y,z).
  *  - 서보 각도: 앱의 servo는 0 이상만 허용하므로 min=0, max=(hi-lo)°로 옮기고 원래 범위는 attributes.mjcf에 기록한다.
  * 위치 합성 규칙은 MuJoCo와 같다: world = parent ∘ local.
@@ -79,11 +80,17 @@ export interface MjcfImportOptions {
   /** 리소스 api의 model. 기본 'rdk:builtin:fake'(앱의 Mock Runtime이 지원). */
   model?: string
 }
+/** 시각용 형상 1개. 위치 mm, 회전 쿼터니언(w,x,y,z). 리소스(frame) 기준. mesh 좌표 단위는 m이라고 가정한다(렌더러가 ×1000). */
+export interface Visual { file: string; pos: V3; quat: Q; rgba?: [number, number, number, number]; scale?: V3 }
 export interface MjcfImportResult {
   modelName: string
   components: ResourceConfig[]
+  /** 리소스 이름 → 그 리소스에 붙는 시각 형상들 */
+  visuals: Record<string, Visual[]>
+  /** visuals가 참조하는 STL 파일 이름(중복 제거) */
+  meshFiles: string[]
   warnings: string[]
-  stats: { bodies: number; joints: number; sites: number; skippedGeoms: number; mergedBodies: number }
+  stats: { bodies: number; joints: number; sites: number; skippedGeoms: number; visualGeoms: number; mergedBodies: number }
 }
 
 const NAME_RE = /^[A-Za-z0-9_-]+$/
@@ -107,7 +114,22 @@ export function importMjcf(xml: string, opts: MjcfImportOptions = {}): MjcfImpor
 
   const out: ResourceConfig[] = []
   const used = new Set<string>(['builtin'])
-  const stats = { bodies: 0, joints: 0, sites: 0, skippedGeoms: 0, mergedBodies: 0 }
+  const stats = { bodies: 0, joints: 0, sites: 0, skippedGeoms: 0, visualGeoms: 0, mergedBodies: 0 }
+  const visuals: Record<string, Visual[]> = {}
+
+  // asset: mesh 이름 → 파일, material 이름 → rgba
+  const meshes = new Map<string, { file: string; scale?: V3 }>()
+  const materials = new Map<string, [number, number, number, number]>()
+  for (const a of mujoco.children.filter((c) => c.tag === 'asset')) for (const c of a.children) {
+    if (c.tag === 'mesh' && c.attrs.file) {
+      const file = c.attrs.file.split('/').pop()!
+      const nm = c.attrs.name ?? file.replace(/\.[^.]+$/, '')
+      const sc = nums(c.attrs.scale, 3)
+      meshes.set(nm, { file, ...(sc ? { scale: sc as V3 } : {}) })
+    } else if (c.tag === 'material' && c.attrs.name) {
+      const rgba = nums(c.attrs.rgba, 4); if (rgba) materials.set(c.attrs.name, rgba as [number, number, number, number])
+    }
+  }
 
   const uniqueName = (raw: string, fallback: string): string => {
     let base = (raw || fallback).replace(/[^A-Za-z0-9_-]/g, '_') || fallback
@@ -137,6 +159,22 @@ export function importMjcf(xml: string, opts: MjcfImportOptions = {}): MjcfImpor
     translation: { x: round(pose.p[0] * 1000, 3), y: round(pose.p[1] * 1000, 3), z: round(pose.p[2] * 1000, 3) },
     orientation: { type: 'quaternion', value: { w: round(pose.q[0], 6), x: round(pose.q[1], 6), y: round(pose.q[2], 6), z: round(pose.q[3], 6) } },
   })
+
+  const addGeom = (g: XNode, owner: string, at: P) => {
+    const isCollision = g.attrs.class === 'collision' || g.attrs.group === '3'
+    const m = g.attrs.mesh ? meshes.get(g.attrs.mesh) : undefined
+    if (g.attrs.type !== 'mesh' && !g.attrs.mesh || isCollision || !m) { stats.skippedGeoms++; return }
+    const pose = compose(at, poseOf(g))
+    const rgba = nums(g.attrs.rgba, 4) ?? (g.attrs.material ? materials.get(g.attrs.material) : undefined)
+    const v: Visual = {
+      file: m.file,
+      pos: [round(pose.p[0] * 1000, 3), round(pose.p[1] * 1000, 3), round(pose.p[2] * 1000, 3)],
+      quat: [round(pose.q[0], 6), round(pose.q[1], 6), round(pose.q[2], 6), round(pose.q[3], 6)],
+      ...(rgba ? { rgba: rgba as [number, number, number, number] } : {}),
+      ...(m.scale ? { scale: m.scale } : {}),
+    }
+    ;(visuals[owner] ??= []).push(v); stats.visualGeoms++
+  }
 
   const walk = (body: XNode, parent: string, acc: P, isRoot: boolean) => {
     stats.bodies++
@@ -170,7 +208,7 @@ export function importMjcf(xml: string, opts: MjcfImportOptions = {}): MjcfImpor
     } else stats.mergedBodies++
 
     for (const c of body.children) {
-      if (c.tag === 'geom') stats.skippedGeoms++
+      if (c.tag === 'geom') addGeom(c, curParent, curPose)
       else if (c.tag === 'site' && c.attrs.name) {
         stats.sites++
         const name = uniqueName(c.attrs.name, 'site')
@@ -182,14 +220,16 @@ export function importMjcf(xml: string, opts: MjcfImportOptions = {}): MjcfImpor
 
   for (const c of world.children) {
     if (c.tag === 'body') walk(c, 'world', IDENT, true)
-    else if (c.tag === 'geom') stats.skippedGeoms++
+    else if (c.tag === 'geom') addGeom(c, 'world', IDENT)
   }
   if (out.length === 0) warnings.push('변환할 body가 없습니다.')
-  if (stats.skippedGeoms > 0) warnings.push(`geom ${stats.skippedGeoms}개(메시·충돌체)는 가져오지 않았습니다. 3D Scene에서는 Frame만 표시됩니다.`)
+  if (stats.skippedGeoms > 0) warnings.push(`geom ${stats.skippedGeoms}개(충돌체·mesh 아닌 형상)는 가져오지 않았습니다.`)
+  if (visuals.world) { warnings.push('worldbody 직속 geom(바닥 등)은 소속 리소스가 없어 건너뛰었습니다.'); stats.visualGeoms -= visuals.world.length; delete visuals.world }
   if (mujoco.children.some((c) => c.tag === 'actuator')) warnings.push('<actuator>(kp, forcerange 등)는 가져오지 않았습니다.')
   if (out.some((r) => !NAME_RE.test(r.name))) warnings.push('일부 이름이 허용 규칙에 맞지 않습니다.')
 
-  return { modelName: mujoco.attrs.model ?? 'mjcf', components: out, warnings, stats }
+  const meshFiles = [...new Set(Object.values(visuals).flat().map((v) => v.file))]
+  return { modelName: mujoco.attrs.model ?? 'mjcf', components: out, visuals, meshFiles, warnings, stats }
 }
 
 export interface MergeResult { config: MachineConfig; added: string[]; replaced: string[]; skipped: string[] }

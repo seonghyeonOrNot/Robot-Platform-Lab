@@ -2,6 +2,8 @@ import { EventBus } from '@/events/bus'
 import { createIdbConfigRepository } from '@/repositories/config-repository'
 import { createIdbFragmentRepository, createIdbOrgRepository } from '@/repositories/admin-repository'
 import { createIdbDataRepository } from '@/repositories/data-repository'
+import { createIdbAssetRepository } from '@/repositories/asset-repository'
+import { AssetService } from '@/application/services/asset-service'
 import { createIdbFleetRepository } from '@/repositories/fleet-repository'
 import { createIdbRuntimeRepository } from '@/repositories/runtime-repository'
 import { ConfigService } from './services/config-service'
@@ -37,3 +39,4 @@ export const registryService = new RegistryService(dataRepo, configService, flee
 export const fragmentService = new FragmentService(createIdbFragmentRepository(), configService, fleetRepo, eventBus)
 configService.setFragmentSource(fragmentService)
 export const orgService = new OrgService(createIdbOrgRepository(), eventBus)
+export const assetService = new AssetService(createIdbAssetRepository(), eventBus)

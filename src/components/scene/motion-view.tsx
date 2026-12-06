@@ -10,6 +10,7 @@ import { parseConstraints } from '@/domain/motion'
 import type { Machine, MachinePart } from '@/domain/models/fleet'
 import { useExpanded, useConfigStore } from '@/stores/config-store'
 import { NO_OVERRIDES, useMotionStore } from '@/stores/motion-store'
+import { useVisuals } from './use-visuals'
 import { SceneCanvas } from './scene-canvas'
 
 const STEPS = ['planning', 'moving', 'completed'] as const
@@ -27,6 +28,7 @@ export function MotionView({ machine, part }: { machine: Machine; part: MachineP
   const [pose, setPose] = useState({ x: 400, y: 0, z: 200 })
   const [constraints, setConstraints] = useState('')
   useEffect(() => { if (part) void load(part.id) }, [part, load])
+  const { visuals, loadMesh } = useVisuals(part?.id)
 
   const exSaved = useExpanded(session?.saved)
   const saved = session ? exSaved.config : undefined
@@ -100,7 +102,7 @@ export function MotionView({ machine, part }: { machine: Machine; part: MachineP
         </section>
       </div>
       <div className="relative min-h-0">
-        <SceneCanvas config={saved} overrides={overrides} selected={resource || null} mode="monitor" prefs={{ grid: true, frames: true, names: true }}
+        <SceneCanvas config={saved} overrides={overrides} selected={resource || null} mode="monitor" prefs={{ grid: true, frames: true, names: true, shapes: true }} visuals={visuals} loadMesh={loadMesh}
           movingResource={state?.status === 'moving' ? state.resource : null} target={busy ? state?.target : null}
           onSelect={(n) => n && framed.some((r) => r.name === n) && setResource(n)} onGestureStart={NOOP} onTranslate={NOOP} />
         <div className="pointer-events-none absolute left-3 top-3 rounded bg-white/90 px-2 py-1 text-xs text-muted">Monitor · 저장된 v{version}</div>

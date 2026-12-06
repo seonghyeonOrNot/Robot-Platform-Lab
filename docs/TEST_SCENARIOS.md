@@ -48,3 +48,6 @@ E2E(Playwright) 통합 시나리오 16개 + 핵심 단위 테스트(Vitest).
 
 ## 21. Semantics (보강)
 MJCF(left_knee/right_knee) 가져오기 → Semantics 탭에서 이름 규칙 제안 → 적용·Save → 관계 삭제 → Discard → 3D Scene World 패널을 '하위 시스템'으로 전환해 left_leg/legs 확인. 규칙·검증은 `tests/unit/semantic.test.ts`.
+
+## 22. MJCF + STL 형상 (보강)
+XML+STL 선택 → 'STL 1/1' 확인 → 저장 → 3D Scene `data-shape-count`=1 → '형상' 체크 해제 시 0. 변환·자산은 `tests/unit/mjcf.test.ts`, `tests/unit/asset-service.test.ts`.

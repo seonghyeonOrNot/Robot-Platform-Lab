@@ -4,7 +4,7 @@
 
 > **실제 로봇, Viam API, 인증, 학습 실행은 전혀 없습니다.** 모든 가상 값에는 `MOCK` 표시가 붙습니다. 독립 브랜드이며 Viam의 로고·상표·자산을 사용하지 않습니다. 이 프로젝트는 Viam과 무관한 비공식 학습 자료입니다.
 
-**현재 상태: Phase 0~6 모두 완료** — Fleet · Configure · Control/Logs/Connect · 3D Scene/Motion · Data/Training/Registry · Fragments/Dashboard/Organization · Playwright E2E 21개 · MJCF 가져오기 · Semantic Graph.
+**현재 상태: Phase 0~6 모두 완료** — Fleet · Configure · Control/Logs/Connect · 3D Scene/Motion · Data/Training/Registry · Fragments/Dashboard/Organization · Playwright E2E 22개 · MJCF(+STL 형상) 가져오기 · Semantic Graph.
 
 - 저장소: <https://github.com/seonghyeonOrNot/Robot-Platform-Lab>
 - 노션 정리(작성자 개인 워크스페이스, 접근 권한 필요): [화면별 기능·사용법 온톨로지](https://app.notion.com/p/42ec0f61d074819bb4a4fb2ceea5dfb7) · [Viam 분석](https://app.notion.com/p/42bc0f61d0748187b54dd0b223ea64f1)
@@ -24,9 +24,9 @@ npm run dev        # http://localhost:3100
 |---|---|
 | `npm run dev` | 개발 서버 (포트 3100) |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm test` | Vitest 단위 테스트 (134개) |
+| `npm test` | Vitest 단위 테스트 (139개) |
 | `npm run build` / `npm start` | 프로덕션 빌드 / 실행 |
-| `npm run e2e` | Playwright E2E 21개 · MJCF 가져오기 · Semantic Graph. 설치된 Google Chrome 사용, 3100 포트의 dev 서버를 재사용(없으면 자동 기동) |
+| `npm run e2e` | Playwright E2E 22개 · MJCF(+STL 형상) 가져오기 · Semantic Graph. 설치된 Google Chrome 사용, 3100 포트의 dev 서버를 재사용(없으면 자동 기동) |
 
 ## 화면 지도
 
@@ -57,7 +57,7 @@ npm run dev        # http://localhost:3100
 5. **데이터** — camera 카드 **Capture**를 4번 → Data → 이미지마다 분류 라벨 2종(예: `cup`, `box`) → 체크 후 **Dataset에 추가** → Datasets에서 **모델 학습 (Mock)** (약 8초) → Registry에 모델 등록.
 6. **공간** — 3D Scene → Build 모드에서 `camera-1`을 선택해 **Add frame** → x 값 입력 → Save. Motion 탭에서 목표 좌표로 이동.
 7. **공유** — Fleet → Fragments에서 Fragment 생성(`temp-${zone}` 센서 + 변수 `zone`) → **Apply to Machine**(변수 값 지정) → Dashboards에서 해당 센서 차트 확인.
-8. **MJCF 가져오기** — Configure → Builder 목록 위의 업로드(⬆) 버튼 → MuJoCo `.xml` 선택 → 미리보기·경고 확인 → **가져와서 저장**. 관절은 `servo`, 최상위 body는 `base`, site는 센서/generic으로 바뀌고 `frame.parent`가 관절 체인을 따라 연결됩니다(m→mm). 3D Scene에서 확인하세요. 메시·충돌체·액추에이터는 가져오지 않습니다.
+8. **MJCF 가져오기** — Configure → Builder 목록 위의 업로드(⬆) 버튼 → MuJoCo `.xml` 선택 → 미리보기·경고 확인 → **가져와서 저장**. 관절은 `servo`, 최상위 body는 `base`, site는 센서/generic으로 바뀌고 `frame.parent`가 관절 체인을 따라 연결됩니다(m→mm). 3D Scene에서 확인하세요. XML과 **STL 파일을 함께 선택**(또는 폴더 선택)하면 3D Scene에 강체 형상이 보입니다(툴바 '형상' 체크로 켜고 끔). 충돌체·액추에이터는 가져오지 않습니다.
 9. **Semantics(의미 관계)** — Configure → **Semantics** 탭 → **이름 규칙으로 제안 받기** → 목록 확인 후 적용 → Save. `left_knee part_of left_leg`, `left_knee mirror_of right_knee`, `imu senses base` 같은 관계가 `semantics` 필드로 저장됩니다. 3D Scene의 World 패널에서 **하위 시스템** 보기로 전환해 다리·머리 단위로 볼 수 있습니다.
 10. **권한** — Organization에서 API Key를 만들면 비밀값이 **한 번만** 보입니다. Role을 Operator로 바꾸고 Machine에 들어가 보세요(Control 탭만 허용).
 
@@ -104,7 +104,7 @@ UI는 mock 데이터를 직접 만지지 않고 반드시 Service를 거칩니�
 
 ## 알려진 한계
 
-- MJCF 가져오기는 body/joint/site만 변환합니다(geom·mesh·actuator·`<include>`·xyaxes 미지원). 서보 각도는 0 기반으로 옮기고 원래 범위는 `attributes.mjcf`에 기록합니다 🧪.
+- MJCF 가져오기는 body/joint/site와 시각용 mesh(STL)를 변환합니다(충돌체·primitive geom·actuator·`<include>`·xyaxes 미지원). 형상은 설정이 아니라 이 브라우저의 Asset 저장소(IndexedDB)에만 저장되며, STL은 저장소에 올리지 않습니다(라이선스). 형상은 관절을 움직여도 따라 움직이지 않는 정적 자세(0 각도)입니다. 서보 각도는 0 기반으로 옮기고 원래 범위는 `attributes.mjcf`에 기록합니다 🧪.
 - Fragment의 `modules`는 effective 설정에는 합쳐지지만 Builder의 Modules 목록에는 보이지 않습니다.
 - Apply 대화상자에서 숫자처럼 보이는 변수는 숫자로 변환됩니다(`"007"` → `7`).
 - Member의 Scope는 표시만 하고 화면 필터링에 적용하지 않습니다. Role은 새로고침 시 초기화됩니다.

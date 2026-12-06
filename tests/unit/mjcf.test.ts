@@ -120,3 +120,24 @@ describe('mergeImported', () => {
     expect(m.replaced).toEqual(['base']); expect(m.config.components.find((c) => c.name === 'base')!.model).toBe('rdk:builtin:fake')
   })
 })
+
+describe('importMjcf — 시각 형상(mesh geom)', () => {
+  const XML2 = `<mujoco><compiler angle="radian"/>
+    <asset><mesh file="meshes/foot.stl"/><mesh name="big" file="b.stl" scale="2 2 2"/><material name="red" rgba="1 0 0 1"/></asset>
+    <worldbody><geom type="plane" size="1 1 1"/>
+      <body name="b0"><freejoint name="fb"/>
+        <body name="fixed" pos="0 0 0.1"><geom type="mesh" mesh="foot" pos="0.01 0 0" material="red"/>
+          <body name="leg"><joint name="j1" type="hinge"/>
+            <geom type="mesh" mesh="big" pos="0 0 0.05" quat="0.7071068 0 0 0.7071068"/>
+            <geom type="mesh" mesh="foot" class="collision"/><geom type="box" size="1 1 1"/></body></body></body></worldbody></mujoco>`
+  const r = importMjcf(XML2)
+  it('geom 위치는 소속 리소스 기준(mm)으로, 합쳐진 body의 오프셋을 포함한다', () => {
+    expect(r.visuals.b0).toEqual([{ file: 'foot.stl', pos: [10, 0, 100], quat: [1, 0, 0, 0], rgba: [1, 0, 0, 1] }])
+    expect(r.visuals.j1).toEqual([{ file: 'b.stl', pos: [0, 0, 50], quat: [0.707107, 0, 0, 0.707107], scale: [2, 2, 2] }])
+  })
+  it('충돌체·mesh 아닌 geom은 건너뛰고 필요한 STL 목록을 돌려준다', () => {
+    expect(r.stats.visualGeoms).toBe(2)
+    expect(r.meshFiles.sort()).toEqual(['b.stl', 'foot.stl'])
+    expect(r.warnings.some((w) => w.includes('worldbody 직속') || w.includes('충돌체'))).toBe(true)
+  })
+})

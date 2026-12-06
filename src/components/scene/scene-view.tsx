@@ -15,6 +15,7 @@ import { NO_OVERRIDES, useMotionStore } from '@/stores/motion-store'
 import { useSceneStore } from '@/stores/scene-store'
 import { FrameDetails } from './frame-details'
 import { LABEL_ALL_MAX, SceneCanvas, type ScenePrefs } from './scene-canvas'
+import { useVisuals } from './use-visuals'
 import { WorldTree } from './world-tree'
 
 const MODES = [
@@ -28,8 +29,9 @@ export function SceneView({ machine, part }: { machine: Machine; part: MachinePa
   const { begin, live, apply, undo, redo, reset, past, future } = useSceneStore()
   const overrides = useMotionStore((s) => s.overrides[machine.id] ?? NO_OVERRIDES)
   const motion = useMotionStore((s) => s.states[machine.id])
-  const [prefs, setPrefs] = useState<ScenePrefs>({ grid: true, frames: true, names: true })
+  const [prefs, setPrefs] = useState<ScenePrefs>({ grid: true, frames: true, names: true, shapes: true })
   const [fitSignal, setFitSignal] = useState(0)
+  const { visuals, loadMesh } = useVisuals(part?.id)
   useEffect(() => { if (part) void load(part.id) }, [part, load])
   useEffect(() => { reset() }, [version, part?.id, reset])
   // 모드 전환 시 Undo 기록은 유지하되 Monitor에서는 편집 불가
@@ -58,8 +60,8 @@ export function SceneView({ machine, part }: { machine: Machine; part: MachinePa
         </>}
         <div className="ml-auto flex items-center gap-3 text-xs text-muted">
           <button className="btn" aria-label="전체 보기" title="모든 리소스가 보이도록 카메라를 맞춥니다" onClick={() => setFitSignal((n) => n + 1)}><Maximize2 size={14} />전체 보기</button>
-          {(['grid', 'frames', 'names'] as const).map((k) => (
-            <label key={k} className="flex items-center gap-1" title={k === 'names' ? `리소스가 ${LABEL_ALL_MAX}개를 넘으면 선택한 것의 이름만 표시합니다` : undefined}><input type="checkbox" checked={prefs[k]} onChange={(e) => setPrefs({ ...prefs, [k]: e.target.checked })} />{k === 'grid' ? '격자' : k === 'frames' ? '축' : '이름'}</label>
+          {(['grid', 'frames', 'names', 'shapes'] as const).map((k) => (
+            <label key={k} className="flex items-center gap-1" title={k === 'names' ? `리소스가 ${LABEL_ALL_MAX}개를 넘으면 선택한 것의 이름만 표시합니다` : undefined}><input type="checkbox" checked={prefs[k]} onChange={(e) => setPrefs({ ...prefs, [k]: e.target.checked })} />{k === 'grid' ? '격자' : k === 'frames' ? '축' : k === 'names' ? '이름' : '형상'}</label>
           ))}
         </div>
       </div>
@@ -74,7 +76,7 @@ export function SceneView({ machine, part }: { machine: Machine; part: MachinePa
         <ResizablePanels storageKey="scene" initial={240} rightInitial={320}
           left={<WorldTree config={config} selected={selected} onSelect={select} editable={editable} onAddFrame={(n) => { apply((c) => addFrame(c, n)); select(n) }} />}
           right={<FrameDetails config={config} name={selected} editable={editable && !(selected && ex.provenance[selected])} overrides={mode === 'monitor' ? overrides : NO_OVERRIDES} />}>
-          <SceneCanvas fitSignal={fitSignal} config={config} overrides={overrides} selected={selected} mode={mode} prefs={prefs}
+          <SceneCanvas visuals={visuals} loadMesh={loadMesh} fitSignal={fitSignal} config={config} overrides={overrides} selected={selected} mode={mode} prefs={prefs}
             movingResource={motion?.status === 'moving' ? motion.resource : null} target={mode === 'monitor' && motion && (motion.status === 'moving' || motion.status === 'planning') ? motion.target : null}
             onSelect={select} onGestureStart={begin}
             onTranslate={(n, t) => live((c) => setTranslation(c, n, t))} />

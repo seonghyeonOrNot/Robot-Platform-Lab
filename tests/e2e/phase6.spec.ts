@@ -139,3 +139,25 @@ test('21. Semantics: MJCF 가져오기 → 이름 규칙 제안 → 적용·저�
   await expect(page.getByLabel('World 패널')).toContainText('left_leg')
   await expect(page.getByLabel('World 패널')).toContainText('legs')
 })
+
+test('22. MJCF + STL 가져오기: 3D Scene에 형상이 보이고 "형상" 체크로 숨길 수 있다', async () => {
+  const xml = `<mujoco><compiler angle="radian"/><asset><mesh file="tri.stl"/></asset>
+    <worldbody><body name="shapebase"><freejoint name="fs"/><geom type="mesh" mesh="tri"/></body></worldbody></mujoco>`
+  const stl = 'solid t\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid t\n'
+  await page.goto('/fleet/machines')
+  await page.getByRole('link', { name: 'helix-arm' }).first().click()
+  await page.getByRole('tab', { name: 'Configure' }).click()
+  await page.getByRole('button', { name: 'MJCF 가져오기' }).click()
+  await page.getByLabel('MJCF 파일').setInputFiles([
+    { name: 'shape.xml', mimeType: 'text/xml', buffer: Buffer.from(xml) },
+    { name: 'tri.stl', mimeType: 'model/stl', buffer: Buffer.from(stl) },
+  ])
+  const dlg = page.getByRole('dialog', { name: 'MJCF 가져오기' })
+  await expect(dlg.getByRole('status')).toContainText('STL 1/1')
+  await dlg.getByRole('button', { name: '가져와서 저장' }).click()
+  await expect(dlg).toHaveCount(0)
+  await page.getByRole('tab', { name: /3D Scene/ }).click()
+  await expect(page.getByTestId('scene-viewport')).toHaveAttribute('data-shape-count', '1')
+  await page.getByRole('checkbox', { name: '형상' }).uncheck()
+  await expect(page.getByTestId('scene-viewport')).toHaveAttribute('data-shape-count', '0')
+})

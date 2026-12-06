@@ -3,11 +3,13 @@ import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js'
+import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
+import type { Visual } from '@/domain/mjcf'
 import { allResources } from '@/domain/graphs/dependency'
 import { WORLD, geometryOf, localTranslationFor, parentOf, worldPoses, type Pose, type Vec3 } from '@/domain/graphs/frame'
 import { typeOfApi, type MachineConfig } from '@/domain/models/config'
 
-export interface ScenePrefs { grid: boolean; frames: boolean; names: boolean }
+export interface ScenePrefs { grid: boolean; frames: boolean; names: boolean; shapes: boolean }
 
 export interface SceneCanvasProps {
   config: MachineConfig
@@ -23,6 +25,10 @@ export interface SceneCanvasProps {
   onTranslate: (name: string, t: { x: number; y: number; z: number }) => void
   /** 값이 바뀔 때마다 모든 리소스가 보이도록 카메라를 맞춘다("전체 보기" 버튼). */
   fitSignal?: number
+  /** MJCF에서 가져온 시각 형상(리소스 이름 → Visual[]). 설정이 아니라 Asset 저장소의 데이터. */
+  visuals?: Record<string, Visual[]>
+  /** STL 바이트를 가져오는 함수(Asset 저장소). */
+  loadMesh?: (file: string) => Promise<ArrayBuffer | undefined>
 }
 
 /** 리소스가 이 개수를 넘으면 이름 라벨은 선택한 것만 보여 겹침을 줄인다. */
@@ -81,7 +87,18 @@ export function SceneCanvas(props: SceneCanvasProps) {
     }
     const links = new THREE.Group(); scene.add(links)
 
-    interface Obj { group: THREE.Group; geoKey: string; body: THREE.Object3D; axes: THREE.AxesHelper; label: THREE.Sprite; color: string }
+    interface Obj { group: THREE.Group; geoKey: string; body: THREE.Object3D; axes: THREE.AxesHelper; label: THREE.Sprite; color: string; shapes: THREE.Group | null; shapesKey: string }
+    const geoCache = new Map<string, Promise<THREE.BufferGeometry | null>>() // 같은 STL을 여러 번 파싱하지 않는다(공유 geometry는 dispose 금지)
+    const stl = new STLLoader()
+    const loadGeo = (file: string) => {
+      let g = geoCache.get(file)
+      if (!g) {
+        g = (async () => { const buf = await p.current.loadMesh?.(file); if (!buf) return null; const geo = stl.parse(buf); geo.userData.shared = true; return geo })().catch(() => null)
+        geoCache.set(file, g)
+      }
+      return g
+    }
+    const countShapes = () => { let n = 0; for (const o of objs.values()) n += o.shapes?.children.length ?? 0; el.dataset.shapeCount = String(n) }
     const objs = new Map<string, Obj>()
     let dragging: string | null = null
     let disposed = false
@@ -131,7 +148,7 @@ export function SceneCanvas(props: SceneCanvasProps) {
 
     const disposeObj = (o: THREE.Object3D) => o.traverse((c) => {
       const m = c as THREE.Mesh
-      m.geometry?.dispose?.()
+      if (!m.geometry?.userData?.shared) m.geometry?.dispose?.()
       const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : []
       for (const x of mats) { (x as THREE.SpriteMaterial).map?.dispose(); x.dispose() }
     })
@@ -155,10 +172,37 @@ export function SceneCanvas(props: SceneCanvasProps) {
           const axes = new THREE.AxesHelper(rs.length > LABEL_ALL_MAX ? 40 : 90); group.add(axes)
           const label = makeLabel(r.name); label.position.set(0, 0, 0); group.add(label)
           scene.add(group)
-          o = { group, geoKey, body, axes, label, color }; objs.set(r.name, o)
+          o = { group, geoKey, body, axes, label, color, shapes: null, shapesKey: '' }; objs.set(r.name, o)
         }
         if (dragging !== r.name) applyPose(o.group, pose)
         o.axes.visible = prefs.frames
+        const vis = prefs.shapes ? p.current.visuals?.[r.name] : undefined
+        const sKey = vis ? JSON.stringify(vis) : ''
+        if (o.shapesKey !== sKey) {
+          if (o.shapes) { o.group.remove(o.shapes); disposeObj(o.shapes); o.shapes = null }
+          o.shapesKey = sKey
+          if (vis) {
+            const holder = new THREE.Group(); o.shapes = holder; o.group.add(holder)
+            const mine = o
+            for (const v of vis) void loadGeo(v.file).then((geo) => {
+              if (!geo || disposed || mine.shapes !== holder) return
+              const c = v.rgba ?? [0.75, 0.78, 0.82, 1]
+              const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: new THREE.Color(c[0], c[1], c[2]), roughness: 0.7, metalness: 0.05 }))
+              mesh.position.set(...v.pos); mesh.quaternion.set(v.quat[1], v.quat[2], v.quat[3], v.quat[0])
+              const k = 1000 // mesh 좌표는 m, 앱은 mm
+              mesh.scale.set(k * (v.scale?.[0] ?? 1), k * (v.scale?.[1] ?? 1), k * (v.scale?.[2] ?? 1))
+              mesh.userData.name = r.name
+              holder.add(mesh); countShapes(); render()
+            })
+          }
+          countShapes()
+        }
+        // 형상이 있는 리소스는 위치 마커(팔면체)를 숨기고 형상을 선택 대상으로 쓴다.
+        o.body.visible = !(o.shapes && o.shapes.children.length > 0 && prefs.shapes)
+        if (o.shapes) for (const m of o.shapes.children as THREE.Mesh[]) {
+          const mm = m.material as THREE.MeshStandardMaterial
+          mm.emissive.set(r.name === selected ? 0x2563eb : 0x000000); mm.emissiveIntensity = r.name === selected ? 0.45 : 0
+        }
         o.label.visible = prefs.names && (rs.length <= LABEL_ALL_MAX || r.name === selected)
         const mesh = o.body as THREE.Mesh
         const mat = mesh.material as THREE.MeshStandardMaterial
@@ -227,7 +271,7 @@ export function SceneCanvas(props: SceneCanvasProps) {
       const b = renderer.domElement.getBoundingClientRect()
       ndc.set(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1)
       ray.setFromCamera(ndc, camera)
-      const meshes = [...objs.values()].map((o) => o.body)
+      const meshes = [...objs.values()].flatMap((o) => [...(o.body.visible ? [o.body] : []), ...(o.shapes?.children ?? [])])
       const hit = ray.intersectObjects(meshes, false)[0]
       p.current.onSelect((hit?.object.userData.name as string | undefined) ?? null)
     }
@@ -245,6 +289,7 @@ export function SceneCanvas(props: SceneCanvasProps) {
 
     return () => {
       disposed = true; api.current = null
+      for (const g of geoCache.values()) void g.then((geo) => geo?.dispose())
       ro.disconnect()
       renderer.domElement.removeEventListener('pointerdown', onDown); renderer.domElement.removeEventListener('pointerup', onUp)
       controls.dispose(); tc.dispose()

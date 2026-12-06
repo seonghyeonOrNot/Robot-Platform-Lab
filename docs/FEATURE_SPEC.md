@@ -98,3 +98,7 @@ Machine ID/Part ID/가상 address, 가상 API Key(ID·마스킹 값, 값은 생�
 
 ### Semantic Graph (Phase 6 이후 추가) 🧪
 `src/domain/graphs/semantic.ts`. 설정의 선택 필드 `semantics: {groups:[{name,label?}], relations:[{from,to,type}]}`. 관계 5종: part_of, mirror_of, senses, actuates, kind_of. 노드는 리소스 또는 그룹 이름. 검증: 없는 노드·자기참조·그룹/리소스 이름 충돌·part_of 순환(오류), 대칭 유형 불일치·senses/actuates 원천 유형(경고). 리소스 삭제/이름 변경 시 관계 자동 정리·추종. `suggestSemantics`는 left_/right_·neck/head 이름과 sensor의 frame 부모로 초안을 만든다(추정, 사용자 확인 후 적용). 화면: Configure → Semantics, 3D Scene World 패널의 '하위 시스템' 보기. 영향 분석·Dashboard 연동은 아직 없음. Viam 공식 기능으로는 확인되지 않음(🟡).
+
+
+### MJCF 형상(STL) 표시 🧪
+`importMjcf`가 시각용 mesh geom을 `visuals`(리소스 frame 기준 mm·quaternion·rgba·scale)로 돌려주고, `AssetService`가 STL 바이트와 함께 Asset 저장소(IDB `meshAssets`, `visualSets`, DB v6)에 저장한다. 설정(Configuration)과 별도 저장 — 용량이 크고 '설정'이 아니라 '모양'이기 때문. 3D Scene은 STLLoader로 읽어 mm 스케일(×1000)로 그린다. Machine 삭제 시 자산도 삭제. 형상이 있는 리소스는 마커를 숨기고 형상을 선택 대상으로 쓴다. 관절 각도에 따른 움직임(FK)은 없음.
