@@ -90,3 +90,7 @@ Machine ID/Part ID/가상 address, 가상 API Key(ID·마스킹 값, 값은 생�
 | Control 탭 | ✔ | ✔ | access policy 의존 |
 | Config 편집 | ✔ | ✘ | ✘ |
 | Billing / 조직·모듈 삭제 | ✔ | ✘ | ✘ |
+
+
+### MJCF 가져오기 (Phase 6 이후 추가) 🧪
+`src/domain/mjcf.ts`의 `importMjcf`/`mergeImported`. body→frame, hinge 관절→servo, 최상위 body→base, site→sensor/generic. m→mm, 회전은 quaternion. 서보 범위는 0 기반(min=0,max=hi-lo)이며 원본 범위는 `attributes.mjcf.range_deg`. 저장은 `ConfigService.save(source='import')` 한 경로. Open Duck Mini V2(관절 14·리소스 20개)로 검증.

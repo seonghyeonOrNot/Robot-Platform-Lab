@@ -41,3 +41,7 @@ E2E(Playwright) 통합 시나리오 16개 + 핵심 단위 테스트(Vitest).
 
 ## 비기능
 - 빌드·타입체크·린트 통과, SSR hydration 경고 0, 콘솔 에러 0.
+
+
+## 20. MJCF 가져오기 (보강)
+파일 업로드 → 미리보기(컴포넌트 수·경고) → 가져와서 저장(source=import) → Builder 목록에 root/imu/hip/knee/foot 표시, History에 import 기록. 변환 정확성(단위·좌표 합성·parent)은 `tests/unit/mjcf.test.ts`.

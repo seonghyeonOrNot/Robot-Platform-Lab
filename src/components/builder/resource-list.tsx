@@ -1,10 +1,11 @@
 'use client'
 import { useMemo, useState } from 'react'
 import clsx from 'clsx'
-import { AlertCircle, Box, Cog, Package, Plus, Search } from 'lucide-react'
+import { AlertCircle, Box, Cog, Package, Plus, Search, Upload } from 'lucide-react'
 import { typeOfApi } from '@/domain/models/config'
 import { useConfigStore, useExpanded, useValidation } from '@/stores/config-store'
 import { AddResourceDialog } from './add-resource-dialog'
+import { ImportMjcfDialog } from './import-mjcf-dialog'
 
 type Filter = 'all' | 'component' | 'service' | 'module'
 
@@ -13,6 +14,7 @@ export function ResourceList() {
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [adding, setAdding] = useState(false)
+  const [importing, setImporting] = useState(false)
   const draft = session!.draft
   const issues = useValidation(draft)
   const ex = useExpanded(draft)
@@ -43,6 +45,7 @@ export function ResourceList() {
         <div className="relative flex-1"><Search size={13} className="absolute left-2 top-2.5 text-muted" />
           <input aria-label="리소스 검색" className="input !pl-7" placeholder="이름·유형·모델 검색" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <button className="btn btn-primary !px-2" aria-label="리소스 추가" onClick={() => setAdding(true)}><Plus size={14} /></button>
+        <button className="btn !px-2" aria-label="MJCF 가져오기" title="MJCF 가져오기" onClick={() => setImporting(true)}><Upload size={14} /></button>
       </div>
       <div className="mb-3 flex flex-wrap gap-1" role="group" aria-label="유형 필터">
         {(['all', 'component', 'service', 'module'] as Filter[]).map((f) => (
@@ -60,6 +63,7 @@ export function ResourceList() {
         <p className="px-2 py-6 text-center text-muted">{draft.components.length + draft.services.length + fromFragment.length === 0 ? '리소스가 없습니다. + 버튼으로 추가하세요.' : '조건에 맞는 리소스가 없습니다.'}</p>
       )}
       {adding && <AddResourceDialog onClose={() => setAdding(false)} />}
+      {importing && <ImportMjcfDialog onClose={() => setImporting(false)} />}
     </div>
   )
 }

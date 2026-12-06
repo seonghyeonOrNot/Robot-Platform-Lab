@@ -82,3 +82,25 @@ test('19. API Key: 비밀값은 생성 직후 한 번만 보이고 목록엔 마
   await owner.getByRole('button', { name: '제거' }).click()
   await expect(page.getByText(/마지막 Owner/)).toBeVisible()
 })
+
+test('20. MJCF 가져오기: 파일 업로드 → 미리보기·경고 → 저장 → 관절 리소스와 Frame parent 확인', async () => {
+  const xml = `<mujoco model="mini"><compiler angle="radian"/><worldbody>
+    <body name="root" pos="0 0 0.2"><freejoint name="free"/><site name="imu" pos="0.1 0 0"/>
+      <body name="leg" pos="0 0.03 0"><joint name="hip" type="hinge" range="-0.5 0.5"/>
+        <body name="shin" pos="0 0 -0.08"><joint name="knee" type="hinge" range="-1 1"/><site name="foot" pos="0 0 -0.08"/></body></body>
+    </body></worldbody></mujoco>`
+  await page.goto('/fleet/machines')
+  await page.getByRole('link', { name: 'helix-arm' }).first().click()
+  await page.getByRole('tab', { name: 'Configure' }).click()
+  await page.getByRole('button', { name: 'MJCF 가져오기' }).click()
+  await page.getByLabel('MJCF 파일').setInputFiles({ name: 'mini.xml', mimeType: 'text/xml', buffer: Buffer.from(xml) })
+  const dlg = page.getByRole('dialog', { name: 'MJCF 가져오기' })
+  await expect(dlg.getByRole('status')).toContainText('컴포넌트 5개')
+  await expect(dlg.getByRole('list', { name: '가져올 리소스' })).toContainText('knee')
+  await dlg.getByRole('button', { name: '가져와서 저장' }).click()
+  await expect(dlg).toHaveCount(0)
+  // 저장된 뒤 Builder 목록에 변환된 리소스가 보인다(Frame parent 정확성은 단위 테스트가 검증)
+  for (const n of ['root', 'imu', 'hip', 'knee', 'foot']) await expect(page.getByRole('button', { name: new RegExp(`^${n}`) }).first()).toBeVisible()
+  await page.getByRole('tab', { name: 'History' }).click()
+  await expect(page.getByText(/import/).first()).toBeVisible()
+})

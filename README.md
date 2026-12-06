@@ -4,7 +4,7 @@
 
 > **실제 로봇, Viam API, 인증, 학습 실행은 전혀 없습니다.** 모든 가상 값에는 `MOCK` 표시가 붙습니다. 독립 브랜드이며 Viam의 로고·상표·자산을 사용하지 않습니다. 이 프로젝트는 Viam과 무관한 비공식 학습 자료입니다.
 
-**현재 상태: Phase 0~6 모두 완료** — Fleet · Configure · Control/Logs/Connect · 3D Scene/Motion · Data/Training/Registry · Fragments/Dashboard/Organization · Playwright E2E 19개.
+**현재 상태: Phase 0~6 모두 완료** — Fleet · Configure · Control/Logs/Connect · 3D Scene/Motion · Data/Training/Registry · Fragments/Dashboard/Organization · Playwright E2E 20개 · MJCF 가져오기.
 
 - 저장소: <https://github.com/seonghyeonOrNot/Robot-Platform-Lab>
 - 노션 정리(작성자 개인 워크스페이스, 접근 권한 필요): [화면별 기능·사용법 온톨로지](https://app.notion.com/p/42ec0f61d074819bb4a4fb2ceea5dfb7) · [Viam 분석](https://app.notion.com/p/42bc0f61d0748187b54dd0b223ea64f1)
@@ -24,9 +24,9 @@ npm run dev        # http://localhost:3100
 |---|---|
 | `npm run dev` | 개발 서버 (포트 3100) |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm test` | Vitest 단위 테스트 (109개) |
+| `npm test` | Vitest 단위 테스트 (122개) |
 | `npm run build` / `npm start` | 프로덕션 빌드 / 실행 |
-| `npm run e2e` | Playwright E2E 19개. 설치된 Google Chrome 사용, 3100 포트의 dev 서버를 재사용(없으면 자동 기동) |
+| `npm run e2e` | Playwright E2E 20개 · MJCF 가져오기. 설치된 Google Chrome 사용, 3100 포트의 dev 서버를 재사용(없으면 자동 기동) |
 
 ## 화면 지도
 
@@ -57,7 +57,8 @@ npm run dev        # http://localhost:3100
 5. **데이터** — camera 카드 **Capture**를 4번 → Data → 이미지마다 분류 라벨 2종(예: `cup`, `box`) → 체크 후 **Dataset에 추가** → Datasets에서 **모델 학습 (Mock)** (약 8초) → Registry에 모델 등록.
 6. **공간** — 3D Scene → Build 모드에서 `camera-1`을 선택해 **Add frame** → x 값 입력 → Save. Motion 탭에서 목표 좌표로 이동.
 7. **공유** — Fleet → Fragments에서 Fragment 생성(`temp-${zone}` 센서 + 변수 `zone`) → **Apply to Machine**(변수 값 지정) → Dashboards에서 해당 센서 차트 확인.
-8. **권한** — Organization에서 API Key를 만들면 비밀값이 **한 번만** 보입니다. Role을 Operator로 바꾸고 Machine에 들어가 보세요(Control 탭만 허용).
+8. **MJCF 가져오기** — Configure → Builder 목록 위의 업로드(⬆) 버튼 → MuJoCo `.xml` 선택 → 미리보기·경고 확인 → **가져와서 저장**. 관절은 `servo`, 최상위 body는 `base`, site는 센서/generic으로 바뀌고 `frame.parent`가 관절 체인을 따라 연결됩니다(m→mm). 3D Scene에서 확인하세요. 메시·충돌체·액추에이터는 가져오지 않습니다.
+9. **권한** — Organization에서 API Key를 만들면 비밀값이 **한 번만** 보입니다. Role을 Operator로 바꾸고 Machine에 들어가 보세요(Control 탭만 허용).
 
 ## 핵심 개념
 
@@ -97,10 +98,11 @@ UI는 mock 데이터를 직접 만지지 않고 반드시 Service를 거칩니�
 ## 테스트
 
 - 단위(`tests/unit`): 의존성·프레임 그래프, 검증, ConfigService, MockRuntime, 모션, 데이터/학습, Fragment, 조직 권한.
-- E2E(`tests/e2e`): `scenarios.spec.ts`(시나리오 1~16, 한 컨텍스트에서 순서대로) + `phase6.spec.ts`(Fragment · Role · API Key). Monaco CDN은 차단하고 textarea 폴백으로 편집합니다. 시나리오 6은 폴백 대기 때문에 약 35초 걸립니다.
+- E2E(`tests/e2e`): `scenarios.spec.ts`(시나리오 1~16, 한 컨텍스트에서 순서대로) + `phase6.spec.ts`(Fragment · Role · API Key · MJCF 가져오기). Monaco CDN은 차단하고 textarea 폴백으로 편집합니다. 시나리오 6은 폴백 대기 때문에 약 35초 걸립니다.
 
 ## 알려진 한계
 
+- MJCF 가져오기는 body/joint/site만 변환합니다(geom·mesh·actuator·`<include>`·xyaxes 미지원). 서보 각도는 0 기반으로 옮기고 원래 범위는 `attributes.mjcf`에 기록합니다 🧪.
 - Fragment의 `modules`는 effective 설정에는 합쳐지지만 Builder의 Modules 목록에는 보이지 않습니다.
 - Apply 대화상자에서 숫자처럼 보이는 변수는 숫자로 변환됩니다(`"007"` → `7`).
 - Member의 Scope는 표시만 하고 화면 필터링에 적용하지 않습니다. Role은 새로고침 시 초기화됩니다.
