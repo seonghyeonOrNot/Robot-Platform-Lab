@@ -1,16 +1,17 @@
 'use client'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Pause, Play, Plus, RotateCcw, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Camera, Pause, Play, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { CapabilityPlayer } from '@/components/capability/capability-player'
 import { MockBadge } from '@/components/common/ui'
 import {
-  LIMIT_SOURCES, OPERATING_RATIO, SOURCE_LABEL, capabilitiesOf, limitsOf, operatingBand, planCapability, removeCapability, upsertCapability, validateCapabilities,
+  LIMIT_SOURCES, OPERATING_RATIO, captureMoves, jointAnglesFromStates, SOURCE_LABEL, capabilitiesOf, limitsOf, operatingBand, planCapability, removeCapability, upsertCapability, validateCapabilities,
   type Capability, type CapabilityStep, type LimitSource,
 } from '@/domain/capability'
 import { allResources } from '@/domain/graphs/dependency'
 import { updateResource } from '@/domain/models/config-ops'
 import { typeOfApi } from '@/domain/models/config'
 import { useConfigStore, useExpanded } from '@/stores/config-store'
+import { useRuntimeStore } from '@/stores/runtime-store'
 import { SceneCanvas } from '@/components/scene/scene-canvas'
 import { useVisuals } from '@/components/scene/use-visuals'
 
@@ -20,7 +21,7 @@ const num = (v: string): number | null => { if (v.trim() === '') return null; co
  * 동작(Capability) 정의 화면 🧪. "목 흔들기 = 1) 왼쪽 30° 2) 오른쪽 30° 3) 정면" 처럼 관절 이동을 순서대로 정의하고,
  * 하드/운영 한계와 비교해 검증한 뒤, 같은 계획(planCapability)을 시뮬레이션으로 미리 재생해 본다. 저장은 draft → Save 경로.
  */
-export function CapabilitiesView() {
+export function CapabilitiesView({ machineId, online }: { machineId: string; online: boolean }) {
   const { session, edit, partId } = useConfigStore()
   const { visuals, loadMesh } = useVisuals(partId ?? undefined)
   const draft = session!.draft
@@ -36,6 +37,19 @@ export function CapabilitiesView() {
   const setStep = (i: number, fn: (s: CapabilityStep) => CapabilityStep) => setCap((c) => ({ ...c, steps: c.steps.map((s, k) => (k === i ? fn(s) : s)) }))
   const move = (i: number, d: -1 | 1) => setCap((c) => { const a = [...c.steps]; const j = i + d; if (j < 0 || j >= a.length) return c; [a[i], a[j]] = [a[j]!, a[i]!]; return { ...c, steps: a } })
 
+  // ───── 현재 자세 저장: Mock 로봇의 지금 관절 각도를 단계로 ─────
+  const rt = useRuntimeStore((s) => s.states[machineId]); const syncRt = useRuntimeStore((s) => s.sync)
+  useEffect(() => { if (online) void syncRt(machineId) }, [online, machineId, syncRt])
+  const current = useMemo(() => jointAnglesFromStates(ex.config, rt as never), [ex.config, rt])
+  const [capNote, setCapNote] = useState('')
+  const canCapture = online && Object.keys(current).length > 0
+  const captureNew = () => {
+    if (!cap) return
+    const moves = captureMoves(ex.config, cap, current)
+    if (moves.length === 0) { setCapNote('지금 자세가 직전 단계와 같습니다. Control에서 서보를 먼저 움직여 보세요.'); return }
+    setCap((c) => ({ ...c, steps: [...c.steps, { name: `${c.steps.length + 1}단계 (캡처)`, moves }] })); setCapNote(`${moves.length}개 관절을 새 단계로 저장했습니다.`)
+  }
+  const captureInto = (i: number) => setStep(i, (s) => ({ ...s, moves: s.moves.map((m) => (current[m.resource] === undefined ? m : { ...m, to_deg: Math.round(current[m.resource]! * 10) / 10 })) }))
   const create = () => {
     const name = newName.trim(); if (!/^[A-Za-z0-9_-]+$/.test(name) || caps.some((c) => c.name === name)) return
     edit((c) => upsertCapability(c, { name, source: 'estimate', steps: [{ name: '1단계', moves: servos[0] ? [{ resource: servos[0].name, to_deg: 0 }] : [] }] }))
@@ -99,6 +113,7 @@ export function CapabilitiesView() {
                         <input className="input !w-40" aria-label={`${i + 1}단계 이름`} placeholder="단계 이름" value={st.name ?? ''} onChange={(e) => setStep(i, (s) => ({ ...s, name: e.target.value }))} />
                         <label className="flex items-center gap-1 text-xs text-muted">유지<input className="input !w-20" type="number" min={0} step={100} aria-label={`${i + 1}단계 유지 시간(ms)`} value={st.hold_ms ?? 0} onChange={(e) => { const n = num(e.target.value); if (n !== null && n >= 0) setStep(i, (s) => ({ ...s, hold_ms: n })) }} />ms</label>
                         <span className="ml-auto flex gap-1">
+                          <button className="btn !px-1.5" aria-label={`${i + 1}단계 현재 자세 반영`} title="이 단계의 관절 목표를 지금 로봇 각도로 갱신" disabled={!canCapture || st.moves.length === 0} onClick={() => captureInto(i)}><Camera size={13} /></button>
                           <button className="btn !px-1.5" aria-label={`${i + 1}단계 위로`} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={13} /></button>
                           <button className="btn !px-1.5" aria-label={`${i + 1}단계 아래로`} disabled={i === cap.steps.length - 1} onClick={() => move(i, 1)}><ArrowDown size={13} /></button>
                           <button className="btn !px-1.5" aria-label={`${i + 1}단계 삭제`} onClick={() => setCap((c) => ({ ...c, steps: c.steps.filter((_, k) => k !== i) }))}><Trash2 size={13} /></button>
@@ -121,7 +136,11 @@ export function CapabilitiesView() {
                       <button className="btn mt-2 text-xs" disabled={servos.length === 0} onClick={() => setStep(i, (s) => ({ ...s, moves: [...s.moves, { resource: servos[0]!.name, to_deg: 0 }] }))}><Plus size={12} />관절 추가</button>
                     </li>))}
                 </ol>
-                <button className="btn mt-2" onClick={() => setCap((c) => ({ ...c, steps: [...c.steps, { name: `${c.steps.length + 1}단계`, moves: [] }] }))}><Plus size={14} />단계 추가</button>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <button className="btn" onClick={() => setCap((c) => ({ ...c, steps: [...c.steps, { name: `${c.steps.length + 1}단계`, moves: [] }] }))}><Plus size={14} />단계 추가</button>
+                  <button className="btn" disabled={!canCapture} title={canCapture ? 'Mock 로봇의 지금 관절 각도를, 직전 단계와 달라진 관절만 새 단계로 저장합니다' : 'Machine이 Online이고 Control에서 서보를 움직인 뒤 사용하세요'} onClick={captureNew}><Camera size={14} />현재 자세를 새 단계로</button>
+                  <span className="text-[11px] text-muted" role="status" data-testid="capture-note">{capNote || (canCapture ? '3D/Control에서 로봇을 원하는 자세로 만든 뒤 눌러 보세요.' : 'Online Machine에서만 사용할 수 있습니다.')}</span>
+                </div>
               </section>
 
               {issues.length > 0 && (

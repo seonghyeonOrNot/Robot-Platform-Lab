@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { capabilitiesOf, jointDegOf, jointsOf, limitsOf, operatingBand, planCapability, removeCapability, servoAngleOf, upsertCapability, validateCapabilities, type Capability } from '@/domain/capability'
+import { capabilitiesOf, captureMoves, jointDegOf, jointsOf, limitsOf, operatingBand, planCapability, removeCapability, servoAngleOf, upsertCapability, validateCapabilities, type Capability } from '@/domain/capability'
 import { removeResource, renameResource } from '@/domain/models/config-ops'
 import { validateConfig } from '@/domain/validation/config'
 import { importMjcf } from '@/domain/mjcf'
@@ -118,5 +118,22 @@ describe('기본 시작점', () => {
     const shifted = servo('knee', { limits: { range_deg: [20, 100] } })
     const k: Capability = { name: 'k', source: 'estimate', steps: [{ moves: [{ resource: 'knee', to_deg: 50 }] }] }
     expect(planCapability(cfg([k], [shifted]), k).frames[0]!.pose.knee).toBe(60)
+  })
+})
+
+describe('captureMoves (현재 자세 저장)', () => {
+  const c = (): Capability => shake([30, -30, 0])
+  it('기준 자세와 같으면 아무것도 만들지 않는다', () => {
+    expect(captureMoves(cfg([c()]), { name: 'x', source: 'estimate', steps: [] }, { head_yaw: 0.2 })).toEqual([])
+  })
+  it('직전 단계까지의 누적 자세와 달라진 관절만, 소수 첫째 자리로 담는다', () => {
+    const cap = c()
+    // 3단계 뒤 누적: head_yaw=0, neck_pitch=기준 0 → 지금 head_yaw=12.34, neck_pitch=0
+    expect(captureMoves(cfg([cap]), cap, { head_yaw: 12.34, neck_pitch: 0 })).toEqual([{ resource: 'head_yaw', to_deg: 12.3 }])
+  })
+  it('atStep을 주면 그 단계 직전 누적과 비교한다', () => {
+    const cap = c()
+    expect(captureMoves(cfg([cap]), cap, { head_yaw: 30 }, 1)).toEqual([]) // 1단계 뒤 = 30° → 같음
+    expect(captureMoves(cfg([cap]), cap, { head_yaw: 30 }, 0)).toEqual([{ resource: 'head_yaw', to_deg: 30 }]) // 시작(0°)과 다름
   })
 })

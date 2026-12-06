@@ -96,6 +96,9 @@ Machine ID/Part ID/가상 address, 가상 API Key(ID·마스킹 값, 값은 생�
 `src/domain/mjcf.ts`의 `importMjcf`/`mergeImported`. body→frame, hinge 관절→servo, 최상위 body→base, site→sensor/generic. m→mm, 회전은 quaternion. 서보 범위는 0 기반(min=0,max=hi-lo)이며 원본 범위는 `attributes.mjcf.range_deg`. 저장은 `ConfigService.save(source='import')` 한 경로. Open Duck Mini V2(관절 14·리소스 20개)로 검증.
 
 
+### 현재 자세 저장 🧪
+Configure → Capabilities의 "현재 자세를 새 단계로": Mock 런타임의 servo 상태를 관절 각도로 환산(`jointAnglesFromStates`)해, 직전 단계까지 누적된 자세와 0.5° 넘게 다른 관절만 새 단계 이동으로 만든다(`captureMoves`, 순수 함수). 각 단계의 카메라 버튼은 그 단계 관절 목표를 지금 각도로 갱신한다. Online Machine에서만 사용 가능. 결과는 draft이므로 Save해야 확정된다.
+
 ### Control의 3D 패널 🧪
 Control → Resources 탭 오른쪽에 접을 수 있는 3D 패널(`control/scene-panel.tsx`). 3D Scene Monitor와 같은 렌더러·저장된 설정·런타임 servo 상태를 읽기만 하며, 카드를 누르면 해당 부품이 강조된다. 화면을 오가지 않고 서보 움직임을 본다.
 

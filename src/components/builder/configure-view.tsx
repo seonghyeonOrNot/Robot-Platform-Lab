@@ -45,7 +45,7 @@ export function ConfigureView({ machine, part }: { machine: Machine; part: Machi
         )}
         {view === 'json' && <JsonEditor machineName={machine.name} />}
         {view === 'semantics' && <SemanticsView />}
-        {view === 'capabilities' && <CapabilitiesView />}
+        {view === 'capabilities' && <CapabilitiesView machineId={machine.id} online={machine.status === 'online'} />}
         {view === 'history' && <HistoryView />}
         {view === 'settings' && <SettingsView machine={machine} part={part} />}
       </div>

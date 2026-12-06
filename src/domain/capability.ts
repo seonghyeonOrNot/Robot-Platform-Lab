@@ -224,3 +224,21 @@ export function jointAnglesFromStates(config: MachineConfig, states: Record<stri
   }
   return out
 }
+
+/**
+ * "현재 자세 저장": 지금 관절 각도(current)와 이 동작의 atStep 직전까지 누적된 자세(시작 = 기준 자세)를 비교해
+ * 달라진 관절만 이동으로 만든다. 순수 함수 — 어디서 current를 읽을지는 호출자(UI)가 정한다.
+ * @param atStep 이 단계 직전까지 누적(기본: 모든 단계 뒤 = 새 단계로 추가할 때)
+ */
+export function captureMoves(config: MachineConfig, cap: Capability, current: Record<string, number>, atStep: number = cap.steps.length, tolDeg = 0.5): CapabilityMove[] {
+  const res = allResources(config)
+  const cum: Record<string, number> = {}
+  const rest = (j: string) => { const rg = res.find((x) => x.name === j) ? limitsOf(res.find((x) => x.name === j)!).range : undefined; return rg && (rg.lo > 0 || rg.hi < 0) ? (rg.lo + rg.hi) / 2 : 0 }
+  for (const st of cap.steps.slice(0, atStep)) for (const m of st.moves) if (isNum(m.to_deg)) cum[m.resource] = m.to_deg
+  const out: CapabilityMove[] = []
+  for (const [j, deg] of Object.entries(current)) {
+    if (!isNum(deg)) continue
+    if (Math.abs(deg - (cum[j] ?? rest(j))) > tolDeg) out.push({ resource: j, to_deg: Math.round(deg * 10) / 10 })
+  }
+  return out
+}

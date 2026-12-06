@@ -208,3 +208,21 @@ test('23. Capabilities: 단계별 동작 정의 → 한계 검증 → 시뮬레�
   await expect(page.getByTestId('action-status')).toHaveAttribute('data-status', 'completed', { timeout: 20_000 })
   await expect(page.getByLabel('3D 실행 미리보기')).toBeVisible()
 })
+
+test('24. 현재 자세 저장: Control에서 서보를 움직이고 → Capabilities에서 새 단계로 캡처', async () => {
+  await page.goto('/fleet/machines')
+  await page.getByRole('link', { name: 'helix-arm' }).first().click()
+  await page.getByRole('tab', { name: 'Control' }).click()
+  const card = page.getByRole('region', { name: 'neck_yaw 제어 카드' })
+  await card.getByRole('slider', { name: 'Angle' }).fill('100')
+  await card.getByRole('button', { name: 'Move' }).click()
+  await expect(card.getByText('100.0°')).toBeVisible({ timeout: 8_000 })
+  // 클라이언트 내비게이션으로 이동해 런타임 상태를 유지한다
+  await page.getByRole('tab', { name: 'Configure' }).click()
+  await page.getByRole('tab', { name: 'Capabilities' }).click()
+  await page.getByRole('button', { name: /^head_shake/ }).click()
+  await page.getByRole('button', { name: '현재 자세를 새 단계로' }).click()
+  await expect(page.getByTestId('capture-note')).toContainText('새 단계로 저장')
+  await expect(page.getByLabel('3단계', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('3단계 neck_yaw 목표 각도')).toHaveValue('42.7') // 서보 100° = 관절 100 − 57.3(MJCF 하한 오프셋)
+})
