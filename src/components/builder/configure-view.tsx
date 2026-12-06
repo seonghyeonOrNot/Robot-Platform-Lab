@@ -12,11 +12,12 @@ import { HistoryView } from './history-view'
 import { JsonEditor } from './json-editor'
 import { ResourceList } from './resource-list'
 import { SemanticsView } from './semantics-view'
+import { CapabilitiesView } from './capabilities-view'
 import { SettingsView } from './settings-view'
 import { UnsavedBar } from './unsaved-bar'
 import { ValidationPanel } from './validation-panel'
 
-const VIEWS = [{ id: 'builder', label: 'Builder' }, { id: 'json', label: 'JSON' }, { id: 'semantics', label: 'Semantics' }, { id: 'history', label: 'History' }, { id: 'settings', label: 'Settings' }] as const
+const VIEWS = [{ id: 'builder', label: 'Builder' }, { id: 'json', label: 'JSON' }, { id: 'semantics', label: 'Semantics' }, { id: 'capabilities', label: 'Capabilities' }, { id: 'history', label: 'History' }, { id: 'settings', label: 'Settings' }] as const
 
 export function ConfigureView({ machine, part }: { machine: Machine; part: MachinePart | undefined }) {
   const view = useSearchParams().get('view') ?? 'builder'
@@ -32,7 +33,7 @@ export function ConfigureView({ machine, part }: { machine: Machine; part: Machi
             className={clsx('rounded-t border border-b-0 px-3 py-1.5 text-sm font-medium', view === v.id ? 'border-line bg-panel text-accent' : 'border-transparent text-muted hover:text-ink')}>{v.label}</Link>
         ))}
       </div>
-      {(view === 'builder' || view === 'json' || view === 'semantics') && <UnsavedBar source={view === 'json' ? 'json' : 'builder'} />}
+      {(view === 'builder' || view === 'json' || view === 'semantics' || view === 'capabilities') && <UnsavedBar source={view === 'json' ? 'json' : 'builder'} />}
       <div className="flex min-h-0 flex-1 flex-col">
         {view === 'builder' && (
           <ResizablePanels storageKey="cfg" left={<ResourceList />} right={<DetailsPanel />}>
@@ -44,6 +45,7 @@ export function ConfigureView({ machine, part }: { machine: Machine; part: Machi
         )}
         {view === 'json' && <JsonEditor machineName={machine.name} />}
         {view === 'semantics' && <SemanticsView />}
+        {view === 'capabilities' && <CapabilitiesView />}
         {view === 'history' && <HistoryView />}
         {view === 'settings' && <SettingsView machine={machine} part={part} />}
       </div>

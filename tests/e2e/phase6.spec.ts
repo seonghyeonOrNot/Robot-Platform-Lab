@@ -163,3 +163,43 @@ test('22. MJCF + STL 가져오기: 3D Scene에 형상이 보이고 "형상" 체�
   await page.getByRole('checkbox', { name: '형상' }).uncheck()
   await expect(page.getByTestId('scene-viewport')).toHaveAttribute('data-shape-count', '0')
 })
+
+test('23. Capabilities: 단계별 동작 정의 → 한계 검증 → 시뮬레이션 → 저장 → Control Actions 실행', async () => {
+  const xml = `<mujoco><compiler angle="radian"/><worldbody><body name="trunk9"><freejoint name="fb9"/>
+    <body name="n"><joint name="neck_yaw" type="hinge" range="-1 1"/></body></body></worldbody></mujoco>`
+  await page.goto('/fleet/machines')
+  await page.getByRole('link', { name: 'helix-arm' }).first().click()
+  await page.getByRole('tab', { name: 'Configure' }).click()
+  await page.getByRole('button', { name: 'MJCF 가져오기' }).click()
+  await page.getByLabel('MJCF 파일').setInputFiles({ name: 'neck.xml', mimeType: 'text/xml', buffer: Buffer.from(xml) })
+  await page.getByRole('dialog', { name: 'MJCF 가져오기' }).getByRole('button', { name: '가져와서 저장' }).click()
+  await expect(page.getByRole('dialog', { name: 'MJCF 가져오기' })).toHaveCount(0)
+
+  await page.getByRole('tab', { name: 'Capabilities' }).click()
+  await page.getByLabel('새 동작 이름').fill('head_shake')
+  await page.getByRole('button', { name: '동작 추가' }).click()
+  await page.getByLabel('1단계 관절 1').selectOption('neck_yaw')
+  await page.getByLabel('1단계 neck_yaw 목표 각도').fill('30')
+  await page.getByRole('button', { name: '단계 추가' }).click()
+  await page.getByRole('button', { name: '관절 추가' }).last().click()
+  await page.getByLabel('2단계 관절 1').selectOption('neck_yaw')
+  await page.getByLabel('2단계 neck_yaw 목표 각도').fill('-30')
+
+  // 하드 한계(±57.3°) 밖 값은 오류로 표시
+  await page.getByLabel('2단계 neck_yaw 목표 각도').fill('-90')
+  await expect(page.getByRole('alert', { name: '동작 검증' })).toContainText('오류')
+  await page.getByLabel('2단계 neck_yaw 목표 각도').fill('-30')
+
+  // 시뮬레이션: 2단계까지 순서대로 재생
+  await page.getByLabel('재생 배속').selectOption('4')
+  await page.getByRole('button', { name: '재생' }).click()
+  await expect(page.getByTestId('sim-time')).not.toContainText('경과 0.0초')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText(/저장된 버전 v\d+/)).toBeVisible()
+
+  // Control → Actions: Mock 로봇에서 실행
+  await page.getByRole('tab', { name: 'Control' }).click()
+  await page.getByRole('tab', { name: 'Actions' }).click()
+  await page.getByRole('button', { name: 'head_shake 실행' }).click()
+  await expect(page.getByTestId('action-status')).toHaveAttribute('data-status', 'completed', { timeout: 20_000 })
+})

@@ -4,12 +4,13 @@ import { buildDependencyGraph, allResources, findCycle } from '../graphs/depende
 import { REGISTRY_MODULES, moduleProvides } from '../registry/catalog'
 import { WORLD, buildFrameGraph, findFrameCycle, hasFrame, parentOf } from '../graphs/frame'
 import { validateSemantics, type SemanticIssueCode } from '../graphs/semantic'
+import { validateCapabilities, type CapabilityIssueCode } from '../capability'
 
 export type IssueCode =
   | 'NAME_REQUIRED' | 'NAME_FORMAT' | 'NAME_DUP' | 'NAME_RESERVED'
   | 'API_INVALID' | 'MODEL_UNKNOWN' | 'ATTR_INVALID'
   | 'DEP_SELF' | 'DEP_MISSING' | 'DEP_CYCLE' | 'DEP_TYPE'
-  | SemanticIssueCode | 'MODULE_MISSING' | 'FRAME_SELF' | 'FRAME_PARENT_MISSING' | 'FRAME_PARENT_FRAMELESS' | 'FRAME_CYCLE' | 'FRAME_GEOMETRY'
+  | SemanticIssueCode | CapabilityIssueCode | 'MODULE_MISSING' | 'FRAME_SELF' | 'FRAME_PARENT_MISSING' | 'FRAME_PARENT_FRAMELESS' | 'FRAME_CYCLE' | 'FRAME_GEOMETRY'
 export interface Issue { code: IssueCode; severity: 'error' | 'warning'; resource?: string; path?: string; message: string }
 
 const NAME_RE = /^[A-Za-z0-9_-]+$/ // 🧪 학습용 규칙(공식 허용 문자 집합은 미확인)
@@ -66,6 +67,7 @@ export function validateConfig(config: MachineConfig): Issue[] {
 
   issues.push(...validateFrames(config))
   issues.push(...validateSemantics(config)) // Semantic Graph는 위 두 그래프와 독립
+  issues.push(...validateCapabilities(config)) // 동작 정의(한계 수치) 검증
   return issues
 }
 

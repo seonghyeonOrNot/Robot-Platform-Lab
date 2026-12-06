@@ -96,6 +96,9 @@ Machine ID/Part ID/가상 address, 가상 API Key(ID·마스킹 값, 값은 생�
 `src/domain/mjcf.ts`의 `importMjcf`/`mergeImported`. body→frame, hinge 관절→servo, 최상위 body→base, site→sensor/generic. m→mm, 회전은 quaternion. 서보 범위는 0 기반(min=0,max=hi-lo)이며 원본 범위는 `attributes.mjcf.range_deg`. 저장은 `ConfigService.save(source='import')` 한 경로. Open Duck Mini V2(관절 14·리소스 20개)로 검증.
 
 
+### Capabilities (Phase 6 이후 추가) 🧪
+`src/domain/capability.ts`, `capability-service.ts`. 동작을 단계(steps) 순서로 정의 → `planCapability`가 단계별 이동·유지 프레임을 계산 → 같은 계획을 (a) Configure의 로컬 시뮬레이션과 (b) Control → Actions의 Mock 실행이 공유. 실행은 한계 위반·오프라인·중복 실행을 거부하고 로그(source=capability)를 남기며 Machine offline/삭제/설정 저장 시 자동 정지. 수치 출처 필드로 신뢰도를 구분. 정기구학(형상이 관절을 따라 움직임)은 아직 없음.
+
 ### Semantic Graph (Phase 6 이후 추가) 🧪
 `src/domain/graphs/semantic.ts`. 설정의 선택 필드 `semantics: {groups:[{name,label?}], relations:[{from,to,type}]}`. 관계 5종: part_of, mirror_of, senses, actuates, kind_of. 노드는 리소스 또는 그룹 이름. 검증: 없는 노드·자기참조·그룹/리소스 이름 충돌·part_of 순환(오류), 대칭 유형 불일치·senses/actuates 원천 유형(경고). 리소스 삭제/이름 변경 시 관계 자동 정리·추종. `suggestSemantics`는 left_/right_·neck/head 이름과 sensor의 frame 부모로 초안을 만든다(추정, 사용자 확인 후 적용). 화면: Configure → Semantics, 3D Scene World 패널의 '하위 시스템' 보기. 영향 분석·Dashboard 연동은 아직 없음. Viam 공식 기능으로는 확인되지 않음(🟡).
 

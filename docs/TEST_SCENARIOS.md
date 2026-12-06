@@ -46,6 +46,9 @@ E2E(Playwright) 통합 시나리오 16개 + 핵심 단위 테스트(Vitest).
 ## 20. MJCF 가져오기 (보강)
 파일 업로드 → 미리보기(컴포넌트 수·경고) → 가져와서 저장(source=import) → Builder 목록에 root/imu/hip/knee/foot 표시, History에 import 기록. 변환 정확성(단위·좌표 합성·parent)은 `tests/unit/mjcf.test.ts`.
 
+## 22. Capabilities (보강)
+MJCF(neck_yaw) 가져오기 → Capabilities 탭에서 head_shake 2단계 정의 → 하드 한계 밖 값은 오류 표시 → 시뮬레이션 재생 → Save → Control → Actions에서 실행해 completed 확인(E2E 23). 계획·검증은 `tests/unit/capability.test.ts`, 실행은 `capability-service.test.ts`.
+
 ## 21. Semantics (보강)
 MJCF(left_knee/right_knee) 가져오기 → Semantics 탭에서 이름 규칙 제안 → 적용·Save → 관계 삭제 → Discard → 3D Scene World 패널을 '하위 시스템'으로 전환해 left_leg/legs 확인. 규칙·검증은 `tests/unit/semantic.test.ts`.
 

@@ -12,6 +12,8 @@ export function diffConfigs(a: MachineConfig, b: MachineConfig): ConfigDiff {
   if (JSON.stringify(a.modules) !== JSON.stringify(b.modules)) changed.push('(modules)')
   const sem = (c: MachineConfig) => JSON.stringify((c as Record<string, unknown>).semantics ?? null)
   if (sem(a) !== sem(b)) changed.push('(semantics)')
+  const cap = (c: MachineConfig) => JSON.stringify((c as Record<string, unknown>).capabilities ?? null)
+  if (cap(a) !== cap(b)) changed.push('(capabilities)')
   return { added, removed, changed }
 }
 

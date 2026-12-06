@@ -77,6 +77,9 @@ Zod 스키마는 `src/domain/schemas/`에 두고 타입은 `z.infer`로 파생.
 - Config 편집: `clean → dirty → saved(new revision)` / `dirty → discarded`
 
 
+## Capability 🧪 (학습용)
+`capabilities: [{name, description?, source, repeat?, steps:[{name?, moves:[{resource, to_deg, speed_dps?}], hold_ms?}]}]` (설정의 선택 필드). 세 겹의 수치: 하드 한계(MJCF range → `attributes.limits.range_deg` 우선 → servo min/max), 운영 한계(중심 ± 하프레인지의 80%), 동작 정의(단계별 목표). 하드 초과는 오류, 운영 초과·추정 출처는 경고. 실행 상태(`CapabilityRunState`)는 설정이 아닌 휘발성 상태.
+
 ## Semantic Graph 🧪 (학습용)
 | 개념 | 설명 |
 |---|---|

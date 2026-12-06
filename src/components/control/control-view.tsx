@@ -13,6 +13,7 @@ import { useFleetStore } from '@/stores/fleet-store'
 import { useRuntimeStore } from '@/stores/runtime-store'
 import { CARD_REGISTRY } from './cards'
 import { CodeSandbox } from './code-sandbox'
+import { ActionsPanel } from './actions-panel'
 
 const NO_COMMANDS: CommandRecord[] = [] // 셀렉터는 안정적인 참조를 반환해야 한다(매번 [] 생성 시 무한 렌더)
 
@@ -38,7 +39,7 @@ export function ControlView({ machine, part }: { machine: Machine; part: Machine
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-1 border-b border-line bg-bg px-4 pt-2" role="tablist">
-        {[['resources', 'Resources'], ['sandbox', 'Code sandbox']].map(([id, label]) => (
+        {[['resources', 'Resources'], ['actions', 'Actions'], ['sandbox', 'Code sandbox']].map(([id, label]) => (
           <Link key={id} replace role="tab" aria-selected={tab === id} href={`/machines/${machine.id}/control?tab=${id}`}
             className={clsx('rounded-t border border-b-0 px-3 py-1.5 text-sm font-medium', tab === id ? 'border-line bg-panel text-accent' : 'border-transparent text-muted hover:text-ink')}>{label}</Link>
         ))}
@@ -52,7 +53,7 @@ export function ControlView({ machine, part }: { machine: Machine; part: Machine
       )}
       {dirty && <div className="border-b border-line bg-blue-50 px-4 py-1.5 text-xs text-blue-900">Configure에 저장하지 않은 변경이 있습니다. Control에는 <b>저장된 설정</b>만 반영됩니다.</div>}
       <div className="min-h-0 flex-1 overflow-auto">
-        {tab === 'sandbox' ? <CodeSandbox machineId={machine.id} resources={cards} disabled={!online} /> : cards.length === 0 ? (
+        {tab === 'actions' ? <ActionsPanel machineId={machine.id} config={expanded.config} disabled={!online} /> : tab === 'sandbox' ? <CodeSandbox machineId={machine.id} resources={cards} disabled={!online} /> : cards.length === 0 ? (
           <EmptyState title="제어할 컴포넌트가 없습니다" hint="Configure에서 컴포넌트를 추가하고 Save하면 여기에 제어 카드가 자동으로 생성됩니다."
             action={<Link className="btn btn-primary" href={`/machines/${machine.id}/configure`}>Configure로 이동</Link>} />
         ) : (

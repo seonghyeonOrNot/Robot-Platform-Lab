@@ -16,6 +16,7 @@ import { DataService } from './services/data-service'
 import { RegistryService } from './services/registry-service'
 import { TrainingService } from './services/training-service'
 import { MotionService } from './services/motion-service'
+import { CapabilityService } from './services/capability-service'
 import { ObservationService } from './services/observation-service'
 import { RuntimeManager } from './services/runtime-manager'
 
@@ -31,6 +32,7 @@ export const logService = new LogService(runtimeRepo, eventBus)
 export const observationService = new ObservationService(runtimeRepo, eventBus)
 export const runtimeManager = new RuntimeManager(fleetRepo, configService, logService, observationService, eventBus)
 export const controlService = new ControlService(fleetRepo, runtimeManager, logService, eventBus)
+export const capabilityService = new CapabilityService(fleetRepo, configService, runtimeManager, logService, eventBus)
 export const motionService = new MotionService(fleetRepo, configService, logService, eventBus)
 const dataRepo = createIdbDataRepository()
 export const dataService = new DataService(dataRepo, observationService, eventBus)
