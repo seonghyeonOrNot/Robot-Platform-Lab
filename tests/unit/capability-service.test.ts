@@ -61,7 +61,7 @@ describe('CapabilityService', () => {
     await fleet.setStatus(machine.id, 'online')
     await expect(caps.run(machine.id, 'head_shake')).rejects.toMatchObject({ code: 'CAPABILITY_INVALID', message: expect.stringContaining('2단계') })
     await manager.ensureStarted(machine.id)
-    expect(manager.getRuntime(machine.id)!.getState('head_yaw')).toMatchObject({ angle: 0 })
+    expect(manager.getRuntime(machine.id)!.getState('head_yaw')).toMatchObject({ angle: 160 })
   })
 
   it('save 단계에서 이미 한계 위반 동작은 저장되지 않는다', async () => {

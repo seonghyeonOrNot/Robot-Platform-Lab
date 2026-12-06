@@ -118,7 +118,13 @@ export class MockRuntime implements Runtime {
     const a = r.attributes ?? {}
     switch (typeOfApi(r.api)) {
       case 'motor': return { ...base, kind: 'motor', power: 0, rpm: 0, position: 0, isMoving: false }
-      case 'servo': return { ...base, kind: 'servo', angle: Math.max(0, Number(a.min_angle_deg ?? 0)), isMoving: false }
+      case 'servo': {
+        const lo = Math.max(0, Number(a.min_angle_deg ?? 0)), hi = Number(a.max_angle_deg ?? 180)
+        // MJCF에서 가져온 관절은 "관절 0°(기준 자세)"에서 시작한다: servoAngle = jointDeg - zero_offset 이므로 -zero_offset. 🧪
+        const off = (a.mjcf as { zero_offset_deg?: unknown } | undefined)?.zero_offset_deg
+        const home = typeof off === 'number' && Number.isFinite(off) ? Math.min(hi, Math.max(lo, -off)) : lo
+        return { ...base, kind: 'servo', angle: home, isMoving: false }
+      }
       case 'arm': return { ...base, kind: 'arm', joints: new Array(Number(a.joints ?? 6)).fill(0), isMoving: false }
       case 'gripper': return { ...base, kind: 'gripper', state: 'open' }
       case 'board': return { ...base, kind: 'board', pins: {} }

@@ -29,3 +29,12 @@ describe('정기구학 🧪', () => {
     expect(jointAnglesFromStates(cfg(), { neck: { kind: 'servo', angle: 0 } })).toEqual({ neck: -60 })
   })
 })
+
+describe('Mock servo 초기 자세', () => {
+  it('MJCF 관절은 기준 자세(관절 0°)에서 시작한다', async () => {
+    const { MockRuntime } = await import('@/runtime/mock-runtime')
+    const rt = new MockRuntime({ tickMs: 1_000_000 })
+    rt.start(cfg())
+    expect((rt.getStates() as Record<string, { angle: number }>).neck!.angle).toBe(60)
+  })
+})
