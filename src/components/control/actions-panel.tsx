@@ -6,11 +6,16 @@ import { CapabilityPlayer } from '@/components/capability/capability-player'
 import { EmptyState } from '@/components/common/ui'
 import { capabilitiesOf, planCapability, validateCapabilities } from '@/domain/capability'
 import type { MachineConfig } from '@/domain/models/config'
+import { SceneCanvas } from '@/components/scene/scene-canvas'
+import { useVisuals } from '@/components/scene/use-visuals'
+import { useConfigStore } from '@/stores/config-store'
 import { useCapabilityStore } from '@/stores/capability-store'
 
 /** Control → Actions: 저장된 동작(Capability)을 Mock 로봇에서 단계 순서대로 실행한다 🧪. */
 export function ActionsPanel({ machineId, config, disabled }: { machineId: string; config: MachineConfig; disabled: boolean }) {
   const caps = capabilitiesOf(config)
+  const partId = useConfigStore((s) => s.partId)
+  const { visuals, loadMesh } = useVisuals(partId ?? undefined)
   const state = useCapabilityStore((s) => s.states[machineId])
   const { run, stop } = useCapabilityStore()
   const [rate, setRate] = useState('')
@@ -48,6 +53,9 @@ export function ActionsPanel({ machineId, config, disabled }: { machineId: strin
           <p className="mb-2 text-sm" role="status" data-testid="action-status" data-status={state.status}>
             <b>{state.capability}</b> · {state.status} · {state.step}/{state.total}단계{state.message ? ` · ${state.message}` : ''}
           </p>
+          <div className="mb-3 h-72 overflow-hidden rounded border border-line" aria-label="3D 실행 미리보기">
+            <SceneCanvas config={config} overrides={{}} jointAngles={state.pose} selected={null} mode="monitor" prefs={{ grid: true, frames: false, names: false, shapes: true, shapeOpacity: 1 }}
+              visuals={visuals} loadMesh={loadMesh} fitSignal={1} onSelect={() => {}} onGestureStart={() => {}} onTranslate={() => {}} /></div>
           <CapabilityPlayer config={config} plan={plan} step={state.step} pose={state.pose} status={state.status} />
         </section>)}
     </div>

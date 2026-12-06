@@ -15,6 +15,8 @@ export interface SceneCanvasProps {
   config: MachineConfig
   /** Mock Motion이 덮어쓴 로컬 translation (Monitor 전용; Configuration과 별개) */
   overrides: Record<string, Vec3>
+  /** 관절 각도(°) → 정기구학으로 자식·형상이 따라 움직인다. Monitor/시뮬레이션 전용(Build에서는 기준 자세). */
+  jointAngles?: Record<string, number>
   selected: string | null
   mode: 'monitor' | 'build'
   movingResource?: string | null
@@ -155,7 +157,7 @@ export function SceneCanvas(props: SceneCanvasProps) {
 
     const sync = () => {
       const { config, overrides, selected, mode, prefs, movingResource, target } = p.current
-      const poses = worldPoses(config, mode === 'monitor' ? overrides : {})
+      const poses = worldPoses(config, mode === 'monitor' ? overrides : {}, mode === 'monitor' ? p.current.jointAngles : {})
       const rs = allResources(config)
       const want = new Set<string>()
       for (const r of rs) {

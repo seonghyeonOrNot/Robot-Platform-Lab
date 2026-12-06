@@ -130,10 +130,23 @@ export const canReparent = (g: FrameGraph, child: string, parent: string) =>
   parent === WORLD || (parent !== child && !descendants(g, child).includes(parent))
 
 /**
+ * 관절 회전축(리소스 로컬 좌표계). MJCF에서 가져온 hinge 관절만 갖는다(attributes.mjcf.axis). 없으면 null.
+ * 🧪 학습용 정기구학: 관절 각도 θ는 "기준 자세(frame.orientation)에서 축 둘레로 θ만큼 더 회전"으로 해석한다.
+ */
+export function jointAxisOf(r: ResourceConfig): Vec3 | null {
+  const mj = ((r.attributes ?? {}) as { mjcf?: { joint_type?: string; axis?: unknown } }).mjcf
+  if (!mj || (mj.joint_type ?? 'hinge') !== 'hinge') return null
+  const a = mj.axis
+  if (!Array.isArray(a) || a.length !== 3 || !a.every((v) => typeof v === 'number' && Number.isFinite(v))) return null
+  return norm(a as Vec3)
+}
+
+/**
  * 모든 frame 보유 리소스의 월드 포즈. 순환/부모 누락이면 해당 노드는 결과에서 빠진다.
  * `overrides`: 런타임(Mock Motion)이 덮어쓴 "로컬 포즈 translation" — 설정(Configuration)은 바뀌지 않는다.
+ * `jointAngles`: 관절 리소스 이름 → 관절 각도(°). 정기구학: 로컬 회전 = 기준 회전 ∘ Rot(축, θ). 자손은 compose로 자동 추종한다.
  */
-export function worldPoses(config: MachineConfig, overrides: Record<string, Vec3> = {}): Map<string, Pose> {
+export function worldPoses(config: MachineConfig, overrides: Record<string, Vec3> = {}, jointAngles: Record<string, number> = {}): Map<string, Pose> {
   const byName = new Map(allResources(config).map((r) => [r.name, r]))
   const out = new Map<string, Pose>()
   const resolving = new Set<string>()
@@ -150,6 +163,8 @@ export function worldPoses(config: MachineConfig, overrides: Record<string, Vec3
     const local = localPose(r)
     const ov = overrides[name]
     if (ov) local.p = ov
+    const th = jointAngles[name]
+    if (th !== undefined && th !== 0) { const ax = jointAxisOf(r); if (ax) local.r = mulMat(local.r, axisAngle(ax, rad(th))) }
     const w = compose(parent, local)
     out.set(name, w)
     return w

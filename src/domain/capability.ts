@@ -1,4 +1,5 @@
 import { allResources } from './graphs/dependency'
+import { jointAxisOf } from './graphs/frame'
 import { typeOfApi, type MachineConfig, type ResourceConfig } from './models/config'
 
 /**
@@ -206,4 +207,19 @@ export function planCapability(config: MachineConfig, cap: Capability, start: Re
     idx++
   })
   return { frames, steps, joints, tickMs, durationMs: t }
+}
+
+/**
+ * 런타임 servo 상태(앱 각도) → 관절 각도(°) 맵. 정기구학 입력. 회전축을 가진 관절만 포함한다.
+ * jointDeg = servoAngle + zero_offset(MJCF range 하한).
+ */
+export function jointAnglesFromStates(config: MachineConfig, states: Record<string, { kind: string; angle?: number }> | undefined): Record<string, number> {
+  const out: Record<string, number> = {}
+  if (!states) return out
+  for (const r of allResources(config)) {
+    const st = states[r.name]
+    if (!st || st.kind !== 'servo' || !isNum(st.angle) || !jointAxisOf(r)) continue
+    out[r.name] = jointDegOf(limitsOf(r), st.angle)
+  }
+  return out
 }

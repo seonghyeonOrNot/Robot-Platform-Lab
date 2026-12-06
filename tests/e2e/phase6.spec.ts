@@ -194,6 +194,7 @@ test('23. Capabilities: 단계별 동작 정의 → 한계 검증 → 시뮬레�
   await page.getByLabel('재생 배속').selectOption('4')
   await page.getByRole('button', { name: '재생' }).click()
   await expect(page.getByTestId('sim-time')).not.toContainText('경과 0.0초')
+  await expect(page.getByLabel('3D 시뮬레이션 미리보기')).toBeVisible()
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText(/저장된 버전 v\d+/)).toBeVisible()
 
@@ -202,4 +203,5 @@ test('23. Capabilities: 단계별 동작 정의 → 한계 검증 → 시뮬레�
   await page.getByRole('tab', { name: 'Actions' }).click()
   await page.getByRole('button', { name: 'head_shake 실행' }).click()
   await expect(page.getByTestId('action-status')).toHaveAttribute('data-status', 'completed', { timeout: 20_000 })
+  await expect(page.getByLabel('3D 실행 미리보기')).toBeVisible()
 })

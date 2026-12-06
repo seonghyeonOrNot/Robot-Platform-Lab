@@ -24,7 +24,7 @@ npm run dev        # http://localhost:3100
 |---|---|
 | `npm run dev` | 개발 서버 (포트 3100) |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm test` | Vitest 단위 테스트 (159개) |
+| `npm test` | Vitest 단위 테스트 (163개) |
 | `npm run build` / `npm start` | 프로덕션 빌드 / 실행 |
 | `npm run e2e` | Playwright E2E 23개. 설치된 Google Chrome 사용, 3100 포트의 dev 서버를 재사용(없으면 자동 기동) |
 

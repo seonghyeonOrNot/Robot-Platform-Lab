@@ -11,6 +11,8 @@ import type { Machine, MachinePart } from '@/domain/models/fleet'
 import { addFrame, setTranslation } from '@/domain/models/config-ops'
 import { validateFrames } from '@/domain/validation/config'
 import { useConfigStore, useExpanded } from '@/stores/config-store'
+import { jointAnglesFromStates } from '@/domain/capability'
+import { useRuntimeStore } from '@/stores/runtime-store'
 import { NO_OVERRIDES, useMotionStore } from '@/stores/motion-store'
 import { useSceneStore } from '@/stores/scene-store'
 import { FrameDetails } from './frame-details'
@@ -29,6 +31,9 @@ export function SceneView({ machine, part }: { machine: Machine; part: MachinePa
   const { begin, live, apply, undo, redo, reset, past, future } = useSceneStore()
   const overrides = useMotionStore((s) => s.overrides[machine.id] ?? NO_OVERRIDES)
   const motion = useMotionStore((s) => s.states[machine.id])
+  const rtStates = useRuntimeStore((s) => s.states[machine.id])
+  const syncRt = useRuntimeStore((s) => s.sync)
+  useEffect(() => { if (machine.status === 'online') void syncRt(machine.id) }, [machine.id, machine.status, syncRt])
   const [prefs, setPrefs] = useState<ScenePrefs>({ grid: true, frames: true, names: true, shapes: true, shapeOpacity: 1 })
   const [fitSignal, setFitSignal] = useState(0)
   const { visuals, loadMesh } = useVisuals(part?.id)
@@ -38,6 +43,7 @@ export function SceneView({ machine, part }: { machine: Machine; part: MachinePa
   const local = session ? (mode === 'build' ? session.draft : session.saved) : null
   const ex = useExpanded(local)
   const config = local ? ex.config : null
+  const jointAngles = useMemo(() => (config && mode === 'monitor' ? jointAnglesFromStates(config, rtStates as never) : undefined), [config, mode, rtStates])
   const frameIssues = useMemo(() => (config ? validateFrames(config) : []), [config])
   if (!part) return <div className="p-6 text-muted">이 Machine에 Part가 없습니다.</div>
   if (loading || !session || !config) return <div className="p-6 text-muted" role="status">설정 불러오는 중…</div>
@@ -81,7 +87,7 @@ export function SceneView({ machine, part }: { machine: Machine; part: MachinePa
         <ResizablePanels storageKey="scene" initial={240} rightInitial={320}
           left={<WorldTree config={config} selected={selected} onSelect={select} editable={editable} onAddFrame={(n) => { apply((c) => addFrame(c, n)); select(n) }} />}
           right={<FrameDetails config={config} name={selected} editable={editable && !(selected && ex.provenance[selected])} overrides={mode === 'monitor' ? overrides : NO_OVERRIDES} />}>
-          <SceneCanvas visuals={visuals} loadMesh={loadMesh} fitSignal={fitSignal} config={config} overrides={overrides} selected={selected} mode={mode} prefs={prefs}
+          <SceneCanvas visuals={visuals} loadMesh={loadMesh} fitSignal={fitSignal} config={config} overrides={overrides} jointAngles={jointAngles} selected={selected} mode={mode} prefs={prefs}
             movingResource={motion?.status === 'moving' ? motion.resource : null} target={mode === 'monitor' && motion && (motion.status === 'moving' || motion.status === 'planning') ? motion.target : null}
             onSelect={select} onGestureStart={begin}
             onTranslate={(n, t) => live((c) => setTranslation(c, n, t))} />

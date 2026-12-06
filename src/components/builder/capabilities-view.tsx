@@ -11,6 +11,8 @@ import { allResources } from '@/domain/graphs/dependency'
 import { updateResource } from '@/domain/models/config-ops'
 import { typeOfApi } from '@/domain/models/config'
 import { useConfigStore, useExpanded } from '@/stores/config-store'
+import { SceneCanvas } from '@/components/scene/scene-canvas'
+import { useVisuals } from '@/components/scene/use-visuals'
 
 const num = (v: string): number | null => { if (v.trim() === '') return null; const n = Number(v); return Number.isFinite(n) ? n : null }
 
@@ -19,7 +21,8 @@ const num = (v: string): number | null => { if (v.trim() === '') return null; co
  * 하드/운영 한계와 비교해 검증한 뒤, 같은 계획(planCapability)을 시뮬레이션으로 미리 재생해 본다. 저장은 draft → Save 경로.
  */
 export function CapabilitiesView() {
-  const { session, edit } = useConfigStore()
+  const { session, edit, partId } = useConfigStore()
+  const { visuals, loadMesh } = useVisuals(partId ?? undefined)
   const draft = session!.draft
   const ex = useExpanded(draft)
   const caps = capabilitiesOf(draft)
@@ -135,6 +138,9 @@ export function CapabilitiesView() {
                     <button className="btn" aria-label="처음으로" onClick={() => { setPlaying(false); setT(0) }}><RotateCcw size={14} /></button>
                   </span>
                 </div>
+                {plan && frame && <div className="mb-3 h-72 overflow-hidden rounded border border-line" aria-label="3D 시뮬레이션 미리보기">
+                  <SceneCanvas config={ex.config} overrides={{}} jointAngles={frame.pose} selected={null} mode="monitor" prefs={{ grid: true, frames: false, names: false, shapes: true, shapeOpacity: 1 }}
+                    visuals={visuals} loadMesh={loadMesh} fitSignal={1} onSelect={() => {}} onGestureStart={() => {}} onTranslate={() => {}} /></div>}
                 {plan && frame && <CapabilityPlayer config={ex.config} plan={plan} step={frame.step} pose={frame.pose} status={status} />}
                 <p className="mt-2 text-[11px] text-muted" data-testid="sim-time">경과 {(t / 1000).toFixed(1)}초. 시뮬레이션은 브라우저에서 계산만 하며 Mock 로봇에는 명령을 보내지 않습니다(실행은 Control → Actions).</p>
               </section>
