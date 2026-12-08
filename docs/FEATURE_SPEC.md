@@ -96,6 +96,9 @@ Machine ID/Part ID/가상 address, 가상 API Key(ID·마스킹 값, 값은 생�
 `src/domain/mjcf.ts`의 `importMjcf`/`mergeImported`. body→frame, hinge 관절→servo, 최상위 body→base, site→sensor/generic. m→mm, 회전은 quaternion. 서보 범위는 0 기반(min=0,max=hi-lo)이며 원본 범위는 `attributes.mjcf.range_deg`. 저장은 `ConfigService.save(source='import')` 한 경로. Open Duck Mini V2(관절 14·리소스 20개)로 검증.
 
 
+### 3D에서 끌어 자세 만들기 🧪
+Capabilities 시뮬레이션 영역의 "자세 만들기"(`capabilities-view.tsx`). `SceneCanvas`의 `onJointDrag`: 부품을 누르면 `jointOf`가 그 부품을 움직이는 가장 가까운 관절(자기 또는 조상 중 회전축 보유)을 고르고, `jointFrame`이 월드 회전축·중심을 구한다. 축에 수직인 평면에 시선 레이를 교차시켜 시작 지점 대비 부호 있는 각도(`signedAngleDeg`)를 구해 시작 각도에 더한다. 하드 한계로 clamp, 운영 한계 밖이면 경고 색. 만든 자세는 `captureMoves`로 새 단계가 된다("마지막 단계 자세/로봇 현재 자세 불러오기" 지원). 한 부품은 자신을 소유한 하나의 관절만 돌린다(예: 머리 형상이 head_roll 소유면 yaw는 그 위 부품을 끌어야 함). 편집 중 재생은 막는다.
+
 ### 현재 자세 저장 🧪
 Configure → Capabilities의 "현재 자세를 새 단계로": Mock 런타임의 servo 상태를 관절 각도로 환산(`jointAnglesFromStates`)해, 직전 단계까지 누적된 자세와 0.5° 넘게 다른 관절만 새 단계 이동으로 만든다(`captureMoves`, 순수 함수). 각 단계의 카메라 버튼은 그 단계 관절 목표를 지금 각도로 갱신한다. Online Machine에서만 사용 가능. 결과는 draft이므로 Save해야 확정된다.
 

@@ -226,3 +226,19 @@ test('24. 현재 자세 저장: Control에서 서보를 움직이고 → Capabil
   await expect(page.getByLabel('3단계', { exact: true })).toBeVisible()
   await expect(page.getByLabel('3단계 neck_yaw 목표 각도')).toHaveValue('42.7') // 서보 100° = 관절 100 − 57.3(MJCF 하한 오프셋)
 })
+
+test('25. 3D 자세 만들기: 모드를 켜면 패널이 열리고, 돌린 관절이 없으면 단계 저장이 막힌다', async () => {
+  await page.goto('/fleet/machines')
+  await page.getByRole('link', { name: 'helix-arm' }).first().click()
+  await page.getByRole('tab', { name: 'Configure' }).click()
+  await page.getByRole('tab', { name: 'Capabilities' }).click()
+  await page.getByRole('button', { name: /^head_shake/ }).click()
+  await expect(page.getByLabel('자세 만들기 패널')).toHaveCount(0)
+  await page.getByRole('button', { name: '3D 자세 만들기' }).click()
+  await expect(page.getByLabel('자세 만들기 패널')).toBeVisible()
+  await expect(page.getByTestId('edit-pose')).toContainText('아직 돌린 관절이 없습니다')
+  await expect(page.getByRole('button', { name: '이 자세를 새 단계로' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: '재생', exact: true })).toBeDisabled() // 편집 중에는 재생 불가
+  await page.getByRole('button', { name: '3D 자세 만들기' }).click()
+  await expect(page.getByLabel('자세 만들기 패널')).toHaveCount(0)
+})

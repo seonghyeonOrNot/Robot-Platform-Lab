@@ -4,7 +4,7 @@
 
 > **실제 로봇, Viam API, 인증, 학습 실행은 전혀 없습니다.** 모든 가상 값에는 `MOCK` 표시가 붙습니다. 독립 브랜드이며 Viam의 로고·상표·자산을 사용하지 않습니다. 이 프로젝트는 Viam과 무관한 비공식 학습 자료입니다.
 
-**현재 상태: Phase 0~6 모두 완료** — Fleet · Configure · Control/Logs/Connect · 3D Scene/Motion · Data/Training/Registry · Fragments/Dashboard/Organization · Playwright E2E 24개 · MJCF(+STL 형상) 가져오기 · Semantic Graph · Capabilities(단계별 동작 정의·시뮬레이션).
+**현재 상태: Phase 0~6 모두 완료** — Fleet · Configure · Control/Logs/Connect · 3D Scene/Motion · Data/Training/Registry · Fragments/Dashboard/Organization · Playwright E2E 25개 · MJCF(+STL 형상) 가져오기 · Semantic Graph · Capabilities(단계별 동작 정의·시뮬레이션).
 
 - 저장소: <https://github.com/seonghyeonOrNot/Robot-Platform-Lab>
 - 노션 정리(작성자 개인 워크스페이스, 접근 권한 필요): [화면별 기능·사용법 온톨로지](https://app.notion.com/p/42ec0f61d074819bb4a4fb2ceea5dfb7) · [Viam 분석](https://app.notion.com/p/42bc0f61d0748187b54dd0b223ea64f1)
@@ -24,9 +24,9 @@ npm run dev        # http://localhost:3100
 |---|---|
 | `npm run dev` | 개발 서버 (포트 3100) |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm test` | Vitest 단위 테스트 (168개) |
+| `npm test` | Vitest 단위 테스트 (171개) |
 | `npm run build` / `npm start` | 프로덕션 빌드 / 실행 |
-| `npm run e2e` | Playwright E2E 24개. 설치된 Google Chrome 사용, 3100 포트의 dev 서버를 재사용(없으면 자동 기동) |
+| `npm run e2e` | Playwright E2E 25개. 설치된 Google Chrome 사용, 3100 포트의 dev 서버를 재사용(없으면 자동 기동) |
 
 ## 화면 지도
 
@@ -59,7 +59,7 @@ npm run dev        # http://localhost:3100
 7. **공유** — Fleet → Fragments에서 Fragment 생성(`temp-${zone}` 센서 + 변수 `zone`) → **Apply to Machine**(변수 값 지정) → Dashboards에서 해당 센서 차트 확인.
 8. **MJCF 가져오기** — Configure → Builder 목록 위의 업로드(⬆) 버튼 → MuJoCo `.xml` 선택 → 미리보기·경고 확인 → **가져와서 저장**. 관절은 `servo`, 최상위 body는 `base`, site는 센서/generic으로 바뀌고 `frame.parent`가 관절 체인을 따라 연결됩니다(m→mm). 3D Scene에서 확인하세요. XML과 **STL 파일을 함께 선택**(또는 폴더 선택)하면 3D Scene에 강체 형상이 보입니다(툴바 '형상' 체크로 켜고 끄고, '투명도' 슬라이더로 10~100% 조절). 충돌체·액추에이터는 가져오지 않습니다.
 9. **Semantics(의미 관계)** — Configure → **Semantics** 탭 → **이름 규칙으로 제안 받기** → 목록 확인 후 적용 → Save. `left_knee part_of left_leg`, `left_knee mirror_of right_knee`, `imu senses base` 같은 관계가 `semantics` 필드로 저장됩니다. 3D Scene의 World 패널에서 **하위 시스템** 보기로 전환해 다리·머리 단위로 볼 수 있습니다.
-10. **Capabilities(동작 정의)** — Configure → **Capabilities** 탭에서 `head_shake` 같은 동작을 ①②③ 단계 순서로 정의합니다(단계마다 관절 목표 각도·속도·유지 시간). 관절의 하드 한계(MJCF range 등)·운영 한계(하드의 80%)와 비교해 검증하고, **재생**으로 순서대로 시뮬레이션한 뒤 Save. **현재 자세를 새 단계로** 버튼은 Mock 로봇의 지금 관절 각도(Control·3D에서 만든 자세)를 직전 단계와 달라진 관절만 새 단계로 저장합니다. 저장된 동작은 Control → **Actions**에서 Mock 로봇으로 실행합니다. 수치는 출처(MJCF/데이터시트/직접 측정/추정)를 함께 기록하며 Viam 공식 기능이 아닌 학습용입니다 🧪.
+10. **Capabilities(동작 정의)** — Configure → **Capabilities** 탭에서 `head_shake` 같은 동작을 ①②③ 단계 순서로 정의합니다(단계마다 관절 목표 각도·속도·유지 시간). 관절의 하드 한계(MJCF range 등)·운영 한계(하드의 80%)와 비교해 검증하고, **재생**으로 순서대로 시뮬레이션한 뒤 Save. **자세 만들기**를 켜면 3D에서 부품을 끌어 관절을 돌려 자세를 만들고(하드 한계 밖으로는 안 돌아감) **이 자세를 새 단계로** 저장할 수 있습니다. **현재 자세를 새 단계로** 버튼은 Mock 로봇의 지금 관절 각도(Control·3D에서 만든 자세)를 직전 단계와 달라진 관절만 새 단계로 저장합니다. 저장된 동작은 Control → **Actions**에서 Mock 로봇으로 실행합니다. 수치는 출처(MJCF/데이터시트/직접 측정/추정)를 함께 기록하며 Viam 공식 기능이 아닌 학습용입니다 🧪.
 10. **권한** — Organization에서 API Key를 만들면 비밀값이 **한 번만** 보입니다. Role을 Operator로 바꾸고 Machine에 들어가 보세요(Control 탭만 허용).
 
 ## 핵심 개념

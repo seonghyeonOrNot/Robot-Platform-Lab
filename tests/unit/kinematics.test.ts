@@ -38,3 +38,22 @@ describe('Mock servo 초기 자세', () => {
     expect((rt.getStates() as Record<string, { angle: number }>).neck!.angle).toBe(60)
   })
 })
+
+import { jointFrame, jointOf, signedAngleDeg } from '@/domain/graphs/frame'
+describe('3D 관절 끌기 계산', () => {
+  it('비관절 부품을 끌면 가장 가까운 조상 관절이 선택된다', () => {
+    expect(jointOf(cfg(), 'head')).toBe('neck')
+    expect(jointOf(cfg(), 'neck')).toBe('neck')
+    expect(jointOf(cfg(), 'nope')).toBeNull()
+  })
+  it('관절의 월드 축·중심', () => {
+    const f = jointFrame(cfg(), 'neck', { neck: 90 })!
+    expect(f.axis.map((v) => Math.round(v * 1000) / 1000)).toEqual([0, 0, 1])
+    expect(f.pivot).toEqual([0, 0, 0])
+  })
+  it('축 둘레 부호 있는 각도 — +x에서 +y로 가면 +90°(z축)', () => {
+    expect(Math.round(signedAngleDeg([0, 0, 1], [1, 0, 0], [0, 1, 0]))).toBe(90)
+    expect(Math.round(signedAngleDeg([0, 0, 1], [1, 0, 0], [0, -1, 0]))).toBe(-90)
+    expect(Math.round(signedAngleDeg([0, 0, 1], [1, 0, 0], [-1, 0, 0]))).toBe(180)
+  })
+})

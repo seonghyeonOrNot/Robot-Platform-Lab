@@ -199,3 +199,34 @@ export function geometryOf(r: ResourceConfig): Geometry | null {
   if (g.type === 'box') return { type: 'box', x: n('x', 100), y: n('y', 100), z: n('z', 100) }
   return null
 }
+
+// ───────── 3D에서 관절 끌기(자세 만들기) 🧪 ─────────
+/** 이름이 name인 리소스 또는 가장 가까운 조상 중 회전축이 있는 관절. 형상이 붙은 비관절 부품을 끌면 그 부품을 움직이는 관절이 선택된다. */
+export function jointOf(config: MachineConfig, name: string): string | null {
+  const byName = new Map(allResources(config).map((r) => [r.name, r]))
+  const seen = new Set<string>()
+  let cur: string | undefined = name
+  while (cur && cur !== WORLD && !seen.has(cur)) {
+    seen.add(cur)
+    const r = byName.get(cur); if (!r) return null
+    if (jointAxisOf(r)) return cur
+    cur = r.frame ? parentOf(r) : undefined
+  }
+  return null
+}
+
+/** 관절의 월드 회전축·중심. 축은 회전 전후 같으므로 현재 포즈의 회전으로 보내면 된다. */
+export function jointFrame(config: MachineConfig, joint: string, jointAngles: Record<string, number> = {}): { pivot: Vec3; axis: Vec3 } | null {
+  const r = allResources(config).find((x) => x.name === joint); const ax = r ? jointAxisOf(r) : null
+  const pose = worldPoses(config, {}, jointAngles).get(joint)
+  if (!ax || !pose) return null
+  return { pivot: pose.p, axis: norm(mulVec(pose.r, ax)) }
+}
+
+/** 축 둘레 부호 있는 각도(°): 중심→v0 에서 중심→v1 로 돌린 양. 두 벡터는 축에 수직인 평면 위의 점 벡터. 오른손 법칙. */
+export function signedAngleDeg(axis: Vec3, v0: Vec3, v1: Vec3): number {
+  const cx = v0[1] * v1[2] - v0[2] * v1[1], cy = v0[2] * v1[0] - v0[0] * v1[2], cz = v0[0] * v1[1] - v0[1] * v1[0]
+  const sin = axis[0] * cx + axis[1] * cy + axis[2] * cz
+  const cos = v0[0] * v1[0] + v0[1] * v1[1] + v0[2] * v1[2]
+  return (Math.atan2(sin, cos) * 180) / Math.PI
+}

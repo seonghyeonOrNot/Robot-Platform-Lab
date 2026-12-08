@@ -6,7 +6,7 @@ import { TransformControls } from 'three/examples/jsm/controls/TransformControls
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import type { Visual } from '@/domain/mjcf'
 import { allResources } from '@/domain/graphs/dependency'
-import { WORLD, geometryOf, localTranslationFor, parentOf, worldPoses, type Pose, type Vec3 } from '@/domain/graphs/frame'
+import { WORLD, geometryOf, jointFrame, jointOf, localTranslationFor, parentOf, signedAngleDeg, worldPoses, type Pose, type Vec3 } from '@/domain/graphs/frame'
 import { typeOfApi, type MachineConfig } from '@/domain/models/config'
 
 export interface ScenePrefs { grid: boolean; frames: boolean; names: boolean; shapes: boolean; /** 형상 불투명도 0.1~1 (기본 1) */ shapeOpacity?: number }
@@ -29,6 +29,11 @@ export interface SceneCanvasProps {
   fitSignal?: number
   /** MJCF에서 가져온 시각 형상(리소스 이름 → Visual[]). 설정이 아니라 Asset 저장소의 데이터. */
   visuals?: Record<string, Visual[]>
+  /**
+   * 자세 만들기: 주어지면 부품을 끌어 관절을 돌릴 수 있다(회전축 둘레, 시작 각도 + 끈 양). 끝나면 deg=null로 한 번 더 호출.
+   * 한계(clamp)는 호출자가 정한다. 이 컴포넌트는 입력을 각도로 바꾸기만 한다.
+   */
+  onJointDrag?: (joint: string, deg: number | null) => void
   /** STL 바이트를 가져오는 함수(Asset 저장소). */
   loadMesh?: (file: string) => Promise<ArrayBuffer | undefined>
 }
@@ -271,18 +276,53 @@ export function SceneCanvas(props: SceneCanvasProps) {
     // 클릭 선택: 드래그(회전)와 구분하기 위해 이동량으로 판정
     const ray = new THREE.Raycaster(); const ndc = new THREE.Vector2()
     let down: { x: number; y: number } | null = null
-    const onDown = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY } }
+    // ───── 관절 끌기(자세 만들기) ─────
+    const plane = new THREE.Plane(); const hitPt = new THREE.Vector3()
+    let jd: { joint: string; pivot: Vec3; axis: Vec3; v0: Vec3; th0: number; pointer: number } | null = null
+    const setRay = (e: PointerEvent) => {
+      const b = renderer.domElement.getBoundingClientRect()
+      ndc.set(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1)
+      ray.setFromCamera(ndc, camera)
+    }
+    const planePoint = (pivot: Vec3, axis: Vec3): Vec3 | null => {
+      plane.setFromNormalAndCoplanarPoint(new THREE.Vector3(...axis), new THREE.Vector3(...pivot))
+      return ray.ray.intersectPlane(plane, hitPt) ? [hitPt.x - pivot[0], hitPt.y - pivot[1], hitPt.z - pivot[2]] : null
+    }
+    const meshesOf = () => [...objs.values()].flatMap((o) => [...(o.body.visible ? [o.body] : []), ...(o.shapes?.children ?? [])])
+    const onDown = (e: PointerEvent) => {
+      down = { x: e.clientX, y: e.clientY }
+      if (!p.current.onJointDrag || e.button !== 0) return
+      setRay(e)
+      const hit = ray.intersectObjects(meshesOf(), false)[0]
+      const name = hit?.object.userData.name as string | undefined
+      const joint = name ? jointOf(p.current.config, name) : null
+      const angles = p.current.jointAngles ?? {}
+      const f = joint ? jointFrame(p.current.config, joint, angles) : null
+      const v0 = f ? planePoint(f.pivot, f.axis) : null
+      if (!joint || !f || !v0) return
+      jd = { joint, pivot: f.pivot, axis: f.axis, v0, th0: angles[joint] ?? 0, pointer: e.pointerId }
+      controls.enabled = false // OrbitControls는 이미 시작됐지만 enabled=false면 이동 이벤트를 무시한다
+      renderer.domElement.setPointerCapture(e.pointerId)
+      p.current.onJointDrag(joint, jd.th0)
+    }
+    const onMove = (e: PointerEvent) => {
+      if (!jd) return
+      setRay(e)
+      const v1 = planePoint(jd.pivot, jd.axis); if (!v1) return
+      p.current.onJointDrag?.(jd.joint, jd.th0 + signedAngleDeg(jd.axis, jd.v0, v1))
+    }
     const onUp = (e: PointerEvent) => {
+      if (jd) { const j = jd.joint; jd = null; controls.enabled = true; try { renderer.domElement.releasePointerCapture(e.pointerId) } catch { /* 이미 해제됨 */ } p.current.onJointDrag?.(j, null); down = null; return }
       const d = down; down = null
       if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4 || dragging || tc.dragging) return
       const b = renderer.domElement.getBoundingClientRect()
       ndc.set(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1)
       ray.setFromCamera(ndc, camera)
-      const meshes = [...objs.values()].flatMap((o) => [...(o.body.visible ? [o.body] : []), ...(o.shapes?.children ?? [])])
-      const hit = ray.intersectObjects(meshes, false)[0]
+      const hit = ray.intersectObjects(meshesOf(), false)[0]
       p.current.onSelect((hit?.object.userData.name as string | undefined) ?? null)
     }
     renderer.domElement.addEventListener('pointerdown', onDown)
+    renderer.domElement.addEventListener('pointermove', onMove)
     renderer.domElement.addEventListener('pointerup', onUp)
 
     const resize = () => {
@@ -298,7 +338,7 @@ export function SceneCanvas(props: SceneCanvasProps) {
       disposed = true; api.current = null
       for (const g of geoCache.values()) void g.then((geo) => geo?.dispose())
       ro.disconnect()
-      renderer.domElement.removeEventListener('pointerdown', onDown); renderer.domElement.removeEventListener('pointerup', onUp)
+      renderer.domElement.removeEventListener('pointerdown', onDown); renderer.domElement.removeEventListener('pointermove', onMove); renderer.domElement.removeEventListener('pointerup', onUp)
       controls.dispose(); tc.dispose()
       scene.traverse((o) => disposeObj(o))
       renderer.dispose(); renderer.domElement.remove()

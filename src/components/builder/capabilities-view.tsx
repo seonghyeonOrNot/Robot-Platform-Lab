@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Camera, Pause, Play, Plus, RotateCcw, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Camera, Hand, Pause, Play, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { CapabilityPlayer } from '@/components/capability/capability-player'
 import { MockBadge } from '@/components/common/ui'
 import {
@@ -60,6 +60,15 @@ export function CapabilitiesView({ machineId, online }: { machineId: string; onl
   const plan = useMemo(() => (cap ? planCapability(ex.config, cap, {}, { tickMs: 100 }) : null), [ex.config, cap])
   const [t, setT] = useState(0); const [playing, setPlaying] = useState(false); const [rate, setRate] = useState(1)
   const simRef = useRef<HTMLElement>(null)
+  // ───── 3D에서 끌어 자세 만들기 ─────
+  const [poseMode, setPoseMode] = useState(false); const [editPose, setEditPose] = useState<Record<string, number>>({}); const [dragJoint, setDragJoint] = useState<string | null>(null)
+  const onJointDrag = (j: string, deg: number | null) => {
+    if (deg === null) { setDragJoint(null); return }
+    setDragJoint(j)
+    const r = servos.find((x) => x.name === j); const rg = r ? limitsOf(r).range : undefined
+    setEditPose((p) => ({ ...p, [j]: Math.round((rg ? Math.min(rg.hi, Math.max(rg.lo, deg)) : deg) * 10) / 10 })) // 하드 한계 밖으로는 돌지 않는다
+  }
+  const posed = Object.entries(editPose).filter(([, v]) => Math.abs(v) > 0.05)
   const planRef = useRef(plan); planRef.current = plan
   useEffect(() => { setT(0); setPlaying(false) }, [cap?.name])
   useEffect(() => {
@@ -154,13 +163,30 @@ export function CapabilitiesView({ machineId, online }: { machineId: string; onl
                   <span className="text-xs text-muted">총 {plan ? (plan.durationMs / 1000).toFixed(1) : 0}초 · {plan?.steps.length ?? 0}단계</span>
                   <span className="ml-auto flex items-center gap-1">
                     <select className="input !w-20" aria-label="재생 배속" value={rate} onChange={(e) => setRate(Number(e.target.value))}>{[1, 2, 4].map((x) => <option key={x} value={x}>{x}x</option>)}</select>
-                    <button className="btn btn-primary" aria-label={playing ? '일시정지' : '재생'} disabled={!plan || plan.durationMs === 0} onClick={() => { if (finished) setT(0); setPlaying((p) => !p); simRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }}>{playing ? <Pause size={14} /> : <Play size={14} />}{playing ? '일시정지' : '재생'}</button>
+                    <button className="btn" aria-pressed={poseMode} aria-label="3D 자세 만들기" title="3D에서 부품을 끌어 관절을 돌려 자세를 만들고 단계로 저장합니다" onClick={() => { setPoseMode((v) => !v); setPlaying(false) }}><Hand size={14} />자세 만들기</button>
+                    <button className="btn btn-primary" aria-label={playing ? '일시정지' : '재생'} disabled={poseMode || !plan || plan.durationMs === 0} onClick={() => { if (finished) setT(0); setPlaying((p) => !p); simRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }}>{playing ? <Pause size={14} /> : <Play size={14} />}{playing ? '일시정지' : '재생'}</button>
                     <button className="btn" aria-label="처음으로" onClick={() => { setPlaying(false); setT(0) }}><RotateCcw size={14} /></button>
                   </span>
                 </div>
                 {plan && frame && <div className="mb-3 h-72 overflow-hidden rounded border border-line" aria-label="3D 시뮬레이션 미리보기">
-                  <SceneCanvas config={ex.config} overrides={{}} jointAngles={frame.pose} selected={null} mode="monitor" prefs={{ grid: true, frames: false, names: false, shapes: true, shapeOpacity: 1 }}
-                    visuals={visuals} loadMesh={loadMesh} fitSignal={1} onSelect={() => {}} onGestureStart={() => {}} onTranslate={() => {}} /></div>}
+                  <SceneCanvas config={ex.config} overrides={{}} jointAngles={poseMode ? editPose : frame.pose} selected={poseMode ? dragJoint : null} mode="monitor" prefs={{ grid: true, frames: false, names: false, shapes: true, shapeOpacity: 1 }}
+                    visuals={visuals} loadMesh={loadMesh} fitSignal={1} onSelect={() => {}} onGestureStart={() => {}} onTranslate={() => {}} {...(poseMode ? { onJointDrag } : {})} /></div>}
+                {poseMode && (
+                  <div className="mb-3 rounded border border-line bg-bg p-3 text-sm" aria-label="자세 만들기 패널">
+                    <p className="text-xs text-muted">3D에서 부품을 <b>눌러 끌면</b> 그 부품을 움직이는 관절이 돌아갑니다(하드 한계 밖으로는 안 돌아감). 원하는 자세가 되면 새 단계로 저장하세요. 배경을 끌면 시점이 돌아갑니다.</p>
+                    <ul className="mt-2 flex flex-wrap gap-2" aria-label="편집 중인 자세" data-testid="edit-pose">
+                      {posed.length === 0 && <li className="text-xs text-muted">아직 돌린 관절이 없습니다.</li>}
+                      {posed.map(([j, v]) => { const r = servos.find((x) => x.name === j); const rg = r ? limitsOf(r).range : undefined; const band = rg ? operatingBand(rg.lo, rg.hi) : undefined; const warn = band && (v < band.lo || v > band.hi)
+                        return <li key={j} className={`rounded border px-2 py-0.5 text-xs ${warn ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-line bg-panel'}`} title={warn ? '운영 한계 밖(하드 한계 안)' : undefined}><b>{j}</b> {v}°</li> })}
+                    </ul>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <button className="btn btn-primary" disabled={posed.length === 0 || !cap} onClick={() => { if (!cap) return; const moves = captureMoves(ex.config, cap, editPose); if (moves.length === 0) { setCapNote('직전 단계와 같은 자세입니다.'); return } setCap((c) => ({ ...c, steps: [...c.steps, { name: `${c.steps.length + 1}단계 (3D)`, moves }] })); setCapNote(`${moves.length}개 관절을 새 단계로 저장했습니다.`) }}><Camera size={14} />이 자세를 새 단계로</button>
+                      <button className="btn" disabled={!plan} onClick={() => plan && setEditPose({ ...(plan.frames[plan.frames.length - 1]?.pose ?? {}) })}>마지막 단계 자세 불러오기</button>
+                      <button className="btn" disabled={!canCapture} onClick={() => setEditPose({ ...current })}>로봇 현재 자세 불러오기</button>
+                      <button className="btn" onClick={() => setEditPose({})}>자세 초기화</button>
+                      {capNote && <span className="self-center text-[11px] text-muted" role="status">{capNote}</span>}
+                    </div>
+                  </div>)}
                 {plan && frame && <CapabilityPlayer config={ex.config} plan={plan} step={frame.step} pose={frame.pose} status={status} />}
                 <p className="mt-2 text-[11px] text-muted" data-testid="sim-time">경과 {(t / 1000).toFixed(1)}초. 시뮬레이션은 브라우저에서 계산만 하며 Mock 로봇에는 명령을 보내지 않습니다(실행은 Control → Actions).</p>
               </section>
