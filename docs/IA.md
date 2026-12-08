@@ -70,7 +70,7 @@ Machine Workspace  (/machines/:id/...)
 > 요청서의 폴더 구조는 `machine/[machineId]`였으나, 복수형 `/machines/[machineId]`가 Viam 실제 URL 관례에 가까워(🟡) 변경 제안. `3d-scene` 폴더명은 숫자 시작이라 `scene`으로 단순화. 승인 필요(검토 항목 #3).
 
 ## 3. 전역 레이아웃
-- **Global Nav**(상단): Fleet / Data / Registry / Organization, Org Switcher, Role Switcher(Mock), User.
+- **Global Nav**(상단): Fleet / Data / Registry / Organization / Manual(단계별 사용 매뉴얼, 정적 콘텐츠 `src/components/manual/steps.ts`), Org Switcher, Role Switcher(Mock), User.
 - **Machine Nav**(Machine 진입 시 2단 탭): Configure · Control · Logs · Connect · 3D Scene · Motion. 둘은 시각적으로 분리.
 - Breadcrumb: `Org / Location / Machine / Part`.
 - 3-pane 워크스페이스: 좌 Resource Tree · 중앙 Main · 우 Properties (리사이즈 가능).

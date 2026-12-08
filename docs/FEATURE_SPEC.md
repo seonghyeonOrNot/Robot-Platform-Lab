@@ -114,3 +114,6 @@ Control → Resources 탭 오른쪽에 접을 수 있는 3D 패널(`control/scen
 
 ### MJCF 형상(STL) 표시 🧪
 `importMjcf`가 시각용 mesh geom을 `visuals`(리소스 frame 기준 mm·quaternion·rgba·scale)로 돌려주고, `AssetService`가 STL 바이트와 함께 Asset 저장소(IDB `meshAssets`, `visualSets`, DB v6)에 저장한다. 설정(Configuration)과 별도 저장 — 용량이 크고 '설정'이 아니라 '모양'이기 때문. 3D Scene은 STLLoader로 읽어 mm 스케일(×1000)로 그린다. Machine 삭제 시 자산도 삭제. 형상이 있는 리소스는 마커를 숨기고 형상을 선택 대상으로 쓴다. 관절 각도에 따른 움직임(FK)은 없음.
+
+### Manual (Phase 6 이후 추가)
+`/manual` — 처음 쓰는 사람을 위한 단계별 매뉴얼(정적 콘텐츠, 서버·저장소 없음). 12단계(소개~자주 겪는 문제), `?step=<id>`로 단계 이동, 소개에 "5분 따라하기"(Fleet→Configure→Control→Capabilities→Actions). 각 단계: 목표 · 따라 하기 · 성공 확인 · 팁/주의. 확인된 사실이 아닌 기능은 🧪 학습용으로 표시.

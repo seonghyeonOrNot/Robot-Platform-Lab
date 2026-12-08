@@ -4,7 +4,7 @@
 
 > **실제 로봇, Viam API, 인증, 학습 실행은 전혀 없습니다.** 모든 가상 값에는 `MOCK` 표시가 붙습니다. 독립 브랜드이며 Viam의 로고·상표·자산을 사용하지 않습니다. 이 프로젝트는 Viam과 무관한 비공식 학습 자료입니다.
 
-**현재 상태: Phase 0~6 모두 완료** — Fleet · Configure · Control/Logs/Connect · 3D Scene/Motion · Data/Training/Registry · Fragments/Dashboard/Organization · Playwright E2E 25개 · MJCF(+STL 형상) 가져오기 · Semantic Graph · Capabilities(단계별 동작 정의·시뮬레이션).
+**현재 상태: Phase 0~6 모두 완료** — Fleet · Configure · Control/Logs/Connect · 3D Scene/Motion · Data/Training/Registry · Fragments/Dashboard/Organization · Playwright E2E 26개 · MJCF(+STL 형상) 가져오기 · Semantic Graph · Capabilities(단계별 동작 정의·시뮬레이션) · Manual(처음 쓰는 사람을 위한 단계별 매뉴얼).
 
 - 저장소: <https://github.com/seonghyeonOrNot/Robot-Platform-Lab>
 - 노션 정리(작성자 개인 워크스페이스, 접근 권한 필요): [화면별 기능·사용법 온톨로지](https://app.notion.com/p/42ec0f61d074819bb4a4fb2ceea5dfb7) · [Viam 분석](https://app.notion.com/p/42bc0f61d0748187b54dd0b223ea64f1)
@@ -24,9 +24,9 @@ npm run dev        # http://localhost:3100
 |---|---|
 | `npm run dev` | 개발 서버 (포트 3100) |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm test` | Vitest 단위 테스트 (171개) |
+| `npm test` | Vitest 단위 테스트 (174개) |
 | `npm run build` / `npm start` | 프로덕션 빌드 / 실행 |
-| `npm run e2e` | Playwright E2E 25개. 설치된 Google Chrome 사용, 3100 포트의 dev 서버를 재사용(없으면 자동 기동) |
+| `npm run e2e` | Playwright E2E 26개. 설치된 Google Chrome 사용, 3100 포트의 dev 서버를 재사용(없으면 자동 기동) |
 
 ## 화면 지도
 

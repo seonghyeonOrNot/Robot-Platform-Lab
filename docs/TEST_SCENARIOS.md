@@ -60,3 +60,6 @@ MJCF(left_knee/right_knee) 가져오기 → Semantics 탭에서 이름 규칙 �
 
 ## 22. MJCF + STL 형상 (보강)
 XML+STL 선택 → 'STL 1/1' 확인 → 저장 → 3D Scene `data-shape-count`=1 → '형상' 체크 해제 시 0. 변환·자산은 `tests/unit/mjcf.test.ts`, `tests/unit/asset-service.test.ts`.
+
+## 26. Manual (보강)
+상단 Manual 메뉴 → /manual 진입, 진행도 "1 / 12" → 다음/이전 이동 → `?step=capability` 직접 진입 시 성공 확인 표시 → Fleet 하단 "매뉴얼 보기" 링크(E2E 26). 콘텐츠 일관성(id 유일·5분 따라하기 참조·그룹)은 `tests/unit/manual.test.ts`. 화면 라벨이 바뀌면 `steps.ts`와 이 시나리오를 함께 고친다.

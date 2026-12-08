@@ -72,7 +72,7 @@ export function MachineTable({ locationId }: { locationId: string | null }) {
           </table>
         </div>
       )}
-      <p className="mt-2 text-xs text-muted">Online/Offline 전환은 학습용 Mock 동작입니다(실제 연결 아님).</p>
+      <p className="mt-2 text-xs text-muted">Online/Offline 전환은 학습용 Mock 동작입니다(실제 연결 아님). 처음이신가요? <Link href="/manual" className="text-accent underline">매뉴얼 보기</Link></p>
 
       {dlg?.kind === 'create' && <CreateMachineDialog defaultLocationId={locationId} onClose={() => setDlg(null)} onSubmit={async (l, n) => (await createMachine(l, n)) !== null} />}
       {dlg?.kind === 'rename' && <NameDialog title="Machine 이름 변경" label="이름" initial={dlg.m.name} onClose={() => setDlg(null)} onSubmit={(v) => renameMachine(dlg.m.id, v)} />}

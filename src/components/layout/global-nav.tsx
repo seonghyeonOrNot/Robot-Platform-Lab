@@ -11,6 +11,7 @@ const NAV = [
   { href: '/data', label: 'Data' },
   { href: '/registry', label: 'Registry' },
   { href: '/organization', label: 'Organization' },
+  { href: '/manual', label: 'Manual' },
 ]
 
 export function GlobalNav() {
