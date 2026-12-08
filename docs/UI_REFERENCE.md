@@ -13,7 +13,7 @@
 
 ## 클론 UI 원칙
 - 데스크톱 우선 개발자 콘솔, 다크/라이트는 토큰으로 분리(CSS variables).
-- 독립 브랜드 사용: 이름 `Robot Platform Lab`, Viam 로고·상표·자산 미사용.
+- 독립 브랜드 사용: 이름 `Robot Simulation Club`, Viam 로고·상표·자산 미사용.
 - 모든 가상 값에 `MOCK` 배지: Credentials, Motion, Training metrics, Billing.
 - 상태 UI: Empty / Loading / Error / Offline / Unsaved를 컴포넌트 단위로 정의.
 - 접근성: 키보드 포커스 링, 상태는 색상+텍스트 병기.

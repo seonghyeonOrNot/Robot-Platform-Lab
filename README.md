@@ -1,4 +1,4 @@
-# Robot Platform Lab
+# Robot Simulation Club
 
 로봇 개발 플랫폼(Viam)의 **UX · 정보구조 · 도메인 모델 · Mock Runtime**을 직접 만들어 보며 이해하기 위한 개인 학습 프로젝트입니다. UI를 똑같이 베끼는 것이 목적이 아니라 **객체·관계·상태 흐름**을 이해하는 것이 목적입니다.
 

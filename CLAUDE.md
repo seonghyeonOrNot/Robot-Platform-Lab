@@ -1,4 +1,4 @@
-# CLAUDE.md — Robot Platform Lab
+# CLAUDE.md — Robot Simulation Club
 
 로봇 개발 플랫폼(Viam 분석 기반)의 **개인 학습용 클론**. 목적은 UI 복제가 아니라 객체·관계·상태 흐름 이해.
 
