@@ -6,10 +6,13 @@
 
 **현재 상태: Phase 0~6 모두 완료** — Fleet · Configure · Control/Logs/Connect · 3D Scene/Motion · Data/Training/Registry · Fragments/Dashboard/Organization · Playwright E2E 26개 · MJCF(+STL 형상) 가져오기 · Semantic Graph · Capabilities(단계별 동작 정의·시뮬레이션) · Manual(처음 쓰는 사람을 위한 단계별 매뉴얼).
 
+- 🌐 **라이브 데모**: <https://robot-platform-lab.vercel.app> — 설치 없이 바로 체험 (Vercel, `main` push 시 자동 배포 · 데이터는 각자의 브라우저 IndexedDB에만 저장)
 - 저장소: <https://github.com/seonghyeonOrNot/Robot-Platform-Lab>
 - 노션 정리(작성자 개인 워크스페이스, 접근 권한 필요): [화면별 기능·사용법 온톨로지](https://app.notion.com/p/42ec0f61d074819bb4a4fb2ceea5dfb7) · [Viam 분석](https://app.notion.com/p/42bc0f61d0748187b54dd0b223ea64f1)
 
 ## 빠른 시작
+
+설치 없이 보려면 [robot-platform-lab.vercel.app](https://robot-platform-lab.vercel.app)을 여세요. 로컬에서 실행하려면:
 
 ```bash
 git clone https://github.com/seonghyeonOrNot/Robot-Platform-Lab.git
